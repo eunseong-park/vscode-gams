@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as assert from 'assert';
+import { performance } from 'perf_hooks';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -15,8 +16,8 @@ function fakeSysdir(script: string): string {
 }
 
 function exited(p: GamsProcess): Promise<{ code: number | null; sig: string | null; ms: number }> {
-  const t0 = Date.now();
-  return new Promise((resolve) => p.once('exit', (code, sig) => resolve({ code, sig, ms: Date.now() - t0 })));
+  const t0 = performance.now();
+  return new Promise((resolve) => p.once('exit', (code, sig) => resolve({ code, sig, ms: performance.now() - t0 })));
 }
 
 (process.platform === 'win32' ? describe.skip : describe)('GamsProcess graceful stop', function () {

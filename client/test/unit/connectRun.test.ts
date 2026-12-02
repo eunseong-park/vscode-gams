@@ -3,7 +3,8 @@ import * as assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { applySubstitutions, buildConnectArgs, ConnectProcess, connectExecutableName, findGdxOutputs, writtenSince } from '../../src/connect/connectRun';
+import { applySubstitutions, buildConnectArgs, ConnectProcess, connectExecutableName, findGdxOutputs } from '../../src/connect/connectRun';
+import { fileStamp, fileStamps, writtenSince } from '../../src/run/fileStamp';
 import { addAssociation, globFor, isAssociated, migrateKeys } from '../../src/connect/yamlAssoc';
 
 describe('Connect runner arguments', () => {
@@ -22,12 +23,19 @@ describe('Connect runner arguments', () => {
     assert.deepStrictEqual(findGdxOutputs('not: [valid', '/w'), []);
   });
 
-  it('writtenSince filters by existence and mtime', () => {
+  it('writtenSince compares file stamps, not the clock (the clock can jump)', () => {
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'conn-'));
     const f = path.join(d, 'a.gdx');
+    const none = path.join(d, 'none.gdx');
+    const before = fileStamps([f, none]);
+    assert.strictEqual(before.get(f), undefined);
     fs.writeFileSync(f, 'x');
-    assert.deepStrictEqual(writtenSince([f, path.join(d, 'none.gdx')], Date.now() - 5000), [f]);
-    assert.deepStrictEqual(writtenSince([f], Date.now() + 60000), []);
+    assert.ok(writtenSince(f, before.get(f)), 'created during the run');
+    assert.ok(!writtenSince(none, before.get(none)), 'never written');
+    const s1 = fileStamp(f);
+    assert.ok(!writtenSince(f, s1), 'unchanged');
+    fs.writeFileSync(f, 'xy');
+    assert.ok(writtenSince(f, s1), 'rewritten');
   });
 });
 

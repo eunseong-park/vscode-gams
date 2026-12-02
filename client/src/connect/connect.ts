@@ -9,7 +9,8 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { requireSysdir } from '../sysdirUi';
 import { beginBusy } from '../run/busy';
-import { buildConnectArgs, ConnectProcess, findGdxOutputs, writtenSince } from './connectRun';
+import { buildConnectArgs, ConnectProcess, findGdxOutputs } from './connectRun';
+import { fileStamps, writtenSince } from '../run/fileStamp';
 import { addAssociation, globFor, isAssociated, isConnectFileName, migrateKeys, SCHEMA_REL, YamlSchemas } from './yamlAssoc';
 
 const YAML_EXT = 'redhat.vscode-yaml';
@@ -94,7 +95,9 @@ export function registerConnect(context: vscode.ExtensionContext): vscode.Dispos
     const proc = new ConnectProcess(sysdir, args, workDir);
     running = proc;
     const endBusy = beginBusy();
-    const started = Date.now();
+    // the GDX files the Connect file writes, stamped before the run
+    const outputs = findGdxOutputs(doc.getText(), workDir, subs);
+    const before = fileStamps(outputs);
     out.clear();
     out.show(true);
     out.appendLine(`Running: ${proc.commandLine}`);
@@ -133,7 +136,7 @@ export function registerConnect(context: vscode.ExtensionContext): vscode.Dispos
       if ((await vscode.window.showErrorMessage(msg, show)) === show) out.show();
       return;
     }
-    const gdx = writtenSince(findGdxOutputs(doc.getText(), workDir, subs), started - 1000);
+    const gdx = outputs.filter((f) => writtenSince(f, before.get(f)));
     if (gdx.length) {
       const open = 'Open in GDX Viewer';
       const pick = await vscode.window.showInformationMessage(

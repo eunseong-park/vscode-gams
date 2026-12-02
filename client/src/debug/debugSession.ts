@@ -25,6 +25,7 @@ import { ComFeature } from './protocol';
 import type { Breakpoint, Event, Request, Response, Scope, StackFrame, Variable } from './dap';
 import { gamsConfigDirs, readConfigParameters } from '../options/gamsConfig';
 import { readGamsVersion } from '../installations';
+import { fileStamp, writtenSince } from '../run/fileStamp';
 
 export interface GamsLaunchArguments {
   program: string;
@@ -315,6 +316,7 @@ export class GamsDebugSession {
     const proc = new GamsProcess(sysdir, args, this.workDir);
     this.proc = proc;
     const startedAt = Date.now();
+    const refBefore = fileStamp(refPath);
     this.output(`Running: ${proc.commandLine}\n`, 'console');
     proc.on('stdout', (d) => log.push(d));
     proc.on('stderr', (d) => log.push(d));
@@ -332,7 +334,7 @@ export class GamsDebugSession {
       onProcFinished: () => undefined,
       onFinalized: () => {
         try {
-          if (fs.statSync(refPath).mtimeMs >= startedAt - 1000) this.hooks.refWritten?.(this.program, refPath, startedAt);
+          if (writtenSince(refPath, refBefore)) this.hooks.refWritten?.(this.program, refPath, startedAt);
         } catch {
           // no reference file
         }

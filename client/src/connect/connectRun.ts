@@ -6,7 +6,6 @@
  * (case-insensitive) before it is parsed (connectdriver.py).
  */
 import { spawn } from 'child_process';
-import * as fs from 'fs';
 import * as path from 'path';
 import { GamsProcess } from '../run/gamsProcess';
 
@@ -58,16 +57,6 @@ export function findGdxOutputs(text: string, baseDir: string, substitutions: str
   return out;
 }
 
-/** Outputs that exist and were written at or after `since` (ms epoch). */
-export function writtenSince(files: string[], since: number): string[] {
-  return files.filter((f) => {
-    try {
-      return fs.statSync(f).mtimeMs >= since;
-    } catch {
-      return false;
-    }
-  });
-}
 
 /** `gamsconnect` process: GamsProcess machinery (env, process group, graceful stop) with another executable. */
 export class ConnectProcess extends GamsProcess {

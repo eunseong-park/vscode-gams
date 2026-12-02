@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as assert from 'assert';
+import { performance } from 'perf_hooks';
 import * as fs from 'fs';
 import * as http from 'http';
 import { AddressInfo } from 'net';
@@ -262,10 +263,10 @@ function baseOpts(sys: string, work: string, url: string, lines: string[], extra
   it('times out on a server that never answers (no hang)', async () => {
     mock = await startMock({ ping: () => ({ hang: true }) });
     const lines: string[] = [];
-    const t0 = Date.now();
+    const t0 = performance.now();
     const r = await new NeosJob(baseOpts(fakeSysdir(), tmp('neos-work-'), mock.url, lines, { requestTimeoutMs: 300 })).start();
     assert.strictEqual(r.ok, false);
-    assert.ok(Date.now() - t0 < 5000);
+    assert.ok(performance.now() - t0 < 5000);
     assert.ok(/Network error: No response from NEOS server/.test(lines.join('')));
   });
 
@@ -299,11 +300,11 @@ function baseOpts(sys: string, work: string, url: string, lines: string[], extra
     const job = new NeosJob(baseOpts(sys, tmp('neos-work-'), mock.url, lines));
     const p = job.start();
     while (!lines.join('').includes('started')) await new Promise((r) => setTimeout(r, 10));
-    const t0 = Date.now();
+    const t0 = performance.now();
     job.stop();
     const r = await p;
     assert.ok(r.cancelled);
-    assert.ok(Date.now() - t0 < 2000);
+    assert.ok(performance.now() - t0 < 2000);
     assert.ok(!mock.calls.some((c) => c.method === 'submitJob' || c.method === 'killJob'));
   });
 
@@ -314,11 +315,11 @@ function baseOpts(sys: string, work: string, url: string, lines: string[], extra
     const job = new NeosJob(baseOpts(sys, tmp('neos-work-'), mock.url, lines, { graceMs: 400 }));
     const p = job.start();
     while (!lines.join('').includes('started')) await new Promise((r) => setTimeout(r, 10));
-    const t0 = Date.now();
+    const t0 = performance.now();
     job.stop();
     const r = await p;
     assert.ok(r.cancelled);
-    assert.ok(Date.now() - t0 >= 350 && Date.now() - t0 < 4000);
+    assert.ok(performance.now() - t0 >= 350 && performance.now() - t0 < 4000);
   });
 
   it('https against a plain-http local port fails with a classified error, not a hang', async () => {

@@ -20,6 +20,7 @@ import { Profiler } from './profiler';
 import { ComFeature } from './protocol';
 import { gamsConfigDirs, readConfigParameters } from '../options/gamsConfig';
 import { readGamsVersion } from '../installations';
+import { fileStamp, writtenSince } from '../run/fileStamp';
 
 export interface ProfileLine {
   file: string;
@@ -119,6 +120,7 @@ export class ProfileRun {
     proc.on('stderr', (d) => log.push(d));
     let exitCode: number | undefined;
     const startedAt = Date.now();
+    const refBefore = fileStamp(refPath);
     proc.on('exit', (c) => {
       exitCode = c ?? undefined;
     });
@@ -130,7 +132,7 @@ export class ProfileRun {
       onFinalized: () => {
         this.server?.stop();
         try {
-          if (fs.statSync(refPath).mtimeMs >= startedAt - 1000) this.ev.refWritten?.(this.program, refPath, startedAt);
+          if (writtenSince(refPath, refBefore)) this.ev.refWritten?.(this.program, refPath, startedAt);
         } catch {
           // no reference file
         }

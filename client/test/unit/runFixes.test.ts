@@ -2,6 +2,7 @@
 // QA fixes in run/log/debug/project/sysdir code: long logs, \r in log lines, execution error locations,
 // output paths (analyzeParameters), parameter tokenizing, sysdir validation, dynamic main file, debugger stop.
 import * as assert from 'assert';
+import { performance } from 'perf_hooks';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -181,8 +182,8 @@ awk -v n=$n 'BEGIN{for(i=1;i<=n;i++){ if(i%50==0) print "--- m.gms(" i ") 3 Mb[F
       };
       const tick = setInterval(() => { if (!timer) timer = setTimeout(refresh, Math.min(1500, 100 + Math.floor(store.lineCount / 100))); }, 20);
       let max = 0;
-      let last = Date.now();
-      const lag = setInterval(() => { const now = Date.now(); max = Math.max(max, now - last - 5); last = now; }, 5);
+      let last = performance.now();
+      const lag = setInterval(() => { const now = performance.now(); max = Math.max(max, now - last - 5); last = now; }, 5);
       const done = new Promise<void>((resolve) => p.once('close', () => resolve()));
       p.start();
       await done;
@@ -415,11 +416,11 @@ setInterval(() => {}, 1000);
       const stopped = h.ev('stopped');
       await h.req('configurationDone');
       await stopped;
-      const t0 = Date.now();
+      const t0 = performance.now();
       const terminated = h.ev('terminated');
       await h.req('terminate');
       await terminated;
-      assert.ok(Date.now() - t0 < 3000, `terminate took ${Date.now() - t0} ms`);
+      assert.ok(performance.now() - t0 < 3000, `terminate took ${performance.now() - t0} ms`);
     } finally {
       GamsProcess.defaultGraceMs = saved;
     }

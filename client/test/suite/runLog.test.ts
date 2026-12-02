@@ -1,4 +1,5 @@
 import * as assert from 'assert';
+import { performance } from 'perf_hooks';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -44,20 +45,29 @@ esac
 
   async function runAndWait(name: string, timeout = 60000): Promise<vscode.TextDocument> {
     await open(file(name + '.gms'));
+    // runs of the same file print the same log: only a log updated after the start of this run counts
+    const before = logDoc();
+    const stale = (d: vscode.TextDocument): boolean => d === before && d.version === beforeVersion;
+    const beforeVersion = before?.version;
     await exec('gams.run');
     return waitFor(`end of ${name}`, () => {
       const d = logDoc();
+      if (d && stale(d)) return undefined;
       const t = d?.getText() ?? '';
       // a truncated log no longer holds the "Running:" line
       return d && (t.includes(`${name}.gms `) || (name.startsWith('long') && t.startsWith('*** Log truncated'))) && /\*\*\* Process ended/.test(t) ? d : undefined;
-    }, timeout);
+    }, timeout).catch((e: Error) => {
+      // what the log document holds when the end did not arrive
+      const docs = vscode.workspace.textDocuments.filter((d) => d.uri.scheme === 'gams-log');
+      throw new Error(`${e.message}; log documents: ${docs.length}; text end: ${JSON.stringify((docs[0]?.getText() ?? '').slice(-400))}`);
+    });
   }
 
   test('long log: extension host stays responsive, the log is capped and the full log is on disk', async () => {
     await cfg().update('log.maxLines', 20000, vscode.ConfigurationTarget.Workspace);
     let max = 0;
-    let last = Date.now();
-    const lag = setInterval(() => { const now = Date.now(); max = Math.max(max, now - last - 10); last = now; }, 10);
+    let last = performance.now();
+    const lag = setInterval(() => { const now = performance.now(); max = Math.max(max, now - last - 10); last = now; }, 10);
     let doc: vscode.TextDocument;
     try {
       doc = await runAndWait('long100');
@@ -104,16 +114,19 @@ esac
     await exec('gams.run');
     const ed = await waitFor('slow run output', () => {
       const e = logEditor();
-      const r = e?.visibleRanges[0];
-      // longer than the view: at the top, the last line is out of sight (otherwise following is right)
-      return e && r && e.document.lineCount > r.end.line - r.start.line + 15 ? e : undefined;
+      // the log is clearly longer than the view (it followed down by 10+ lines): at the top, the last line is out of
+      // sight (while everything fits, following is right). The visible range of a short document is not the view height.
+      // (and it is this run's log, not the editor of the previous test's log)
+      return e && e.document.getText().includes('--- slow line') && (e.visibleRanges[0]?.start.line ?? 0) >= 10 ? e : undefined;
     });
-    // like a user who scrolls up (again, if an update was already on its way)
+    // like a user who scrolls up, and again if a scroll to the end was already on its way: the top must hold
     await waitFor('scrolled to top', async () => {
-      if (ed.visibleRanges[0].start.line === 0) return true;
-      ed.revealRange(new vscode.Range(0, 0, 0, 0), vscode.TextEditorRevealType.AtTop);
-      await sleep(150);
-      return ed.visibleRanges[0].start.line === 0 ? true : undefined;
+      if (ed.visibleRanges[0].start.line !== 0) ed.revealRange(new vscode.Range(0, 0, 0, 0), vscode.TextEditorRevealType.AtTop);
+      for (let k = 0; k < 3; k++) {
+        await sleep(200);
+        if (ed.visibleRanges[0].start.line !== 0) return undefined;
+      }
+      return true;
     });
     await waitFor('end of slow', () => (/\*\*\* Process ended/.test(ed.document.getText()) ? true : undefined), 30000);
     await sleep(300);

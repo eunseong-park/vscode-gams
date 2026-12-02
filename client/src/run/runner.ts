@@ -18,6 +18,7 @@ import { beginBusy } from './busy';
 import { HRefContext, ResolvedTarget } from './logParser';
 import { editorOptions, openListing, openListingAfterRun } from '../legacy/legacyVscode';
 import { isGamsFile } from '../languages';
+import { fileStamp, writtenSince } from './fileStamp';
 
 /** A run started from a GAMS task (task provider): fixed file, output mirrored to a pseudoterminal. */
 export interface TaskRun {
@@ -322,6 +323,7 @@ export class Runner implements vscode.Disposable {
     // order: Studio defaults, user/project/main-file options, run-with options
     const { args, refPath, paths } = withReference(buildGamsArgs(gmsFile, [...prep.params, ...extraParams], compile), gmsFile, workDir, readConfigParameters(gamsConfigDirs(sysdir), readGamsVersion(sysdir)));
     const startedAt = Date.now();
+    const refBefore = fileStamp(refPath);
 
     // lst location (analyzeParameters): <curdir/workdir>/<filestem>.lst, overridden by o=/output=
     const ctx: HRefContext = {
@@ -380,11 +382,8 @@ export class Runner implements vscode.Disposable {
         this.logDoc.finish();
         this.output.flush();
         // a fresh reference file lets the language server serve definition/references/symbols
-        try {
-          if (fs.statSync(refPath).mtimeMs >= startedAt - 1000) notifyRefUpdated(vscode.Uri.file(gmsFile), refPath, startedAt);
-        } catch {
-          // no reference file written (e.g. fatal error before compilation)
-        }
+        // (none written e.g. after a fatal error before compilation)
+        if (writtenSince(refPath, refBefore)) notifyRefUpdated(vscode.Uri.file(gmsFile), refPath, startedAt);
         if (openListingAfterRun()) void openListing(paths.lst);
         task?.done(exitCode);
       },

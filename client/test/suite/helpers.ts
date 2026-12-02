@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as path from 'path';
+import { performance } from 'perf_hooks';
 import * as vscode from 'vscode';
 import { LanguageClient, TransportKind } from 'vscode-languageclient/node';
 
@@ -16,9 +17,9 @@ export async function sleep(ms: number): Promise<void> {
 
 /** Poll `fn` until it returns a truthy value (or throw after `timeout` ms). */
 export async function waitFor<T>(what: string, fn: () => Promise<T | undefined | false | null> | T | undefined | false | null, timeout = 30000): Promise<T> {
-  const end = Date.now() + timeout;
+  const end = performance.now() + timeout;
   let lastErr: unknown;
-  while (Date.now() < end) {
+  while (performance.now() < end) {
     try {
       const v = await fn();
       if (v) return v;
