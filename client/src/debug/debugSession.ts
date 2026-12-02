@@ -122,6 +122,12 @@ export class GamsDebugSession {
   private gdxTimedOut = false;
   private supportsInvalidated = false;
   private gdxResolve?: (f: string | undefined) => void;
+  /**
+   * Calls that must reach GAMS in order: the writeGDX of a pause (sent after the language server released the
+   * temp GDX) and the run/stepLine that ends the pause. Studio sends writeGDX at once in gotoPaused, so a run never
+   * follows a pause without it; GAMS 54.6 was seen to hang (and its launcher to abort) on a run straight after a pause.
+   */
+  private callQueue: Promise<void> = Promise.resolve();
   private symbolsCache?: GdxSymbolInfo[];
   private maxRecords = 100;
   private workDir = '';
@@ -323,6 +329,7 @@ export class GamsDebugSession {
     let exitCode: number | undefined;
     proc.on('exit', (code) => {
       exitCode = code ?? undefined;
+      if (proc.killLeftovers()) this.output('GAMS ended but left a process running (it would keep the license); stopped it.\n', 'console');
     });
     attachRun(proc, log, {
       isCurrentRun: () => true,
@@ -399,12 +406,9 @@ export class GamsDebugSession {
           resolve(undefined);
         }, this.hooks.gdxTimeoutMs ?? 10000).unref?.();
       });
-      const gen = ++this.pauseGen;
-      // skip the request when the user resumed meanwhile (GAMS is running again)
-      void this.release(gdx).then(() => {
-        if (gen === this.pauseGen && this.contLine === contLine) this.server?.sendWriteGdx(gdx);
-        else this.gdxResolve?.(undefined);
-      });
+      ++this.pauseGen;
+      // always sent, also when the user resumes meanwhile: the run/stepLine waits in the queue behind it
+      this.enqueue(() => this.release(gdx).then(() => this.server?.sendWriteGdx(gdx)));
     } else {
       this.gdxPromise = Promise.resolve(undefined);
     }
@@ -442,7 +446,18 @@ export class GamsDebugSession {
     this.contLine = -1;
     this.symbolsCache = undefined;
     this.gdxPromise = undefined;
-    send();
+    // a snapshot still pending belongs to the pause that ends here
+    this.gdxTimedOut = false;
+    const r = this.gdxResolve;
+    this.gdxResolve = undefined;
+    r?.(undefined);
+    this.enqueue(send);
+  }
+
+  private enqueue(call: () => void | Promise<void>): void {
+    this.callQueue = this.callQueue.then(async () => {
+      if (!this.terminated) await call();
+    }).catch(() => undefined);
   }
 
   // ---- breakpoints -------------------------------------------------------------------------

@@ -360,6 +360,28 @@ export class GamsProcess extends EventEmitter<GamsProcessEvents> {
   }
 
   /**
+   * After the launcher has exited: kill what is left of its process group (Linux/macOS; the launcher runs detached,
+   * so it leads its own group). Normally the group is empty by then. When the launcher dies on its own (seen in a
+   * debug run: `free(): invalid pointer`, SIGABRT), gamscmex.out can stay behind, keep the license node and ignore
+   * SIGINT. Returns whether processes were left. Not on Windows (taskkill /T needs the dead parent).
+   */
+  killLeftovers(): boolean {
+    const pid = this.child?.pid;
+    if (process.platform === 'win32' || !pid || pid <= 1 || this.running) return false;
+    try {
+      process.kill(-pid, 0);
+    } catch {
+      return false; // no process left in the group
+    }
+    try {
+      process.kill(-pid, 'SIGKILL');
+    } catch {
+      return false;
+    }
+    return true;
+  }
+
+  /**
    * Windows interrupt as in abstractprocess.cpp: find the hidden window titled
    * ___GAMSMSGWINDOW___<pid> and send WM_COPYDATA "GAMS Message Interrupt".
    * Done through a PowerShell P/Invoke helper. UNTESTED (no Windows host available);

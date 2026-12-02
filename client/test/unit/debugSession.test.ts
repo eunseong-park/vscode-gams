@@ -58,7 +58,7 @@ const port = Number(process.argv.find((a) => /^DebugPort=/i.test(a)).split('=')[
 const W = process.cwd();
 const model = process.argv[2];
 const n = fs.readFileSync(model, 'utf8').split('\n').length - 1;
-const calls = []; const bps = new Set(); const hits = []; let at = 0;
+const calls = []; const bps = new Set(); const hits = []; let at = 0; let needGdx = false;
 const s = net.connect(port, '127.0.0.1', () => {
   const pairs = Array.from({ length: n }, (_, i) => (i + 1) + '=' + (10001 + i));
   s.write('features\n1\n\0');
@@ -69,8 +69,11 @@ onCalls(s, (call) => {
   calls.push(call);
   const [kw, arg] = call.split('\n');
   if (kw === 'addBP') for (const b of arg.split('|')) bps.add(Number(b));
-  if (kw === 'writeGDX') { fs.writeFileSync(arg, 'gdx'); s.write('gdxReady\n' + arg + '\n\0'); }
+  if (kw === 'writeGDX') { needGdx = false; fs.writeFileSync(arg, 'gdx'); s.write('gdxReady\n' + arg + '\n\0'); }
   if (kw !== 'run') return;
+  // Studio requests the snapshot of every pause before it continues (real GAMS hung on a run without it)
+  if (needGdx) calls.push('run before writeGDX');
+  needGdx = true;
   const c = [...bps].filter((b) => b > at).sort((a, b) => a - b)[0];
   if (c === undefined) {
     fs.writeFileSync(W + '/calls.json', JSON.stringify({ calls, hits })); s.end(); setTimeout(() => process.exit(0), 50);
@@ -221,12 +224,37 @@ describe('GamsDebugSession with a replaying fake GAMS', function () {
     await terminated;
 
     const { calls, hits }: { calls: string[]; hits: number[] } = JSON.parse(fs.readFileSync(path.join(manyDir, 'calls.json'), 'utf8'));
-    assert.deepStrictEqual(calls.filter((c) => c.startsWith('misaligned')), []);
+    assert.deepStrictEqual(calls.filter((c) => c.startsWith('misaligned') || c === 'run before writeGDX'), []);
     const addBP = calls.filter((c) => c.startsWith('addBP\n'));
     assert.ok(addBP.length > 1, 'the breakpoints need several packets');
     assert.ok(addBP.every((c) => c.split('\n').length === 2), 'one data line per addBP');
     assert.deepStrictEqual(hits, lines.map((l) => 10000 + l));
     assert.strictEqual(stops, lines.length);
+  });
+
+  it('stops a process the launcher left behind when it died', async () => {
+    // the launcher starts a child in its process group and aborts (like gams with SIGABRT while gamscmex.out runs on)
+    const orphanSys = path.join(dir, 'sysorphan');
+    fs.mkdirSync(orphanSys);
+    const pidFile = path.join(dir, 'orphan.pid');
+    fs.writeFileSync(path.join(orphanSys, 'gams'), `#!/bin/sh\nsleep 60 &\necho $! > '${pidFile}'\nkill -ABRT $$\n`, { mode: 0o755 });
+    const msgs: Msg[] = [];
+    let done: () => void = () => undefined;
+    const terminated = new Promise<void>((r) => (done = r));
+    const session = new GamsDebugSession((m) => {
+      msgs.push(m as Msg);
+      if ((m as Msg).event === 'terminated') done();
+    }, {});
+    session.handleMessage({ seq: 1, type: 'request', command: 'initialize', arguments: { adapterID: 'gams' } } as { type: string });
+    session.handleMessage({ seq: 2, type: 'request', command: 'launch', arguments: { program: path.join(dir, 'main.gms'), sysdir: orphanSys } } as { type: string });
+    await terminated;
+    const pid = Number(fs.readFileSync(pidFile, 'utf8'));
+    const alive = (): boolean => {
+      try { process.kill(pid, 0); return true; } catch { return false; }
+    };
+    for (let i = 0; i < 50 && alive(); i++) await new Promise((r) => setTimeout(r, 20));
+    assert.ok(!alive(), 'the left-over process was stopped');
+    assert.match(msgs.filter((m) => m.event === 'output').map((m) => m.body.output).join(''), /left a process running/);
   });
 
   it('splits a parameter string', () => {
