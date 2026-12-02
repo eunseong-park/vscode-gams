@@ -4,6 +4,9 @@
 
 ### Added
 - GAMS Studio 1.26's code snippets (declarations in short and extended form, `loop`, `for`, `while`, `repeat`, `if`, `solve`, `sum`, embedded code, `$onEcho`, `$ifThen` and more) for `.gms` and `.inc` files. Own snippets can be added with VS Code's **Snippets: Configure Snippets**.
+- **GAMS: Blank Operations** commands from GAMS Studio 1.26 (trim leading, trailing or both, EOL to space, TAB to space), also in an editor context submenu. `Ctrl+J` (`Cmd+J` on macOS) joins lines in GAMS editors, as in Studio.
+- Optional Studio-style indentation on Enter (`gams.editor.studioAutoIndent`, off by default): the new line gets the bigger indentation of the neighboring non-empty lines, trailing blanks are removed, and Enter inside the leading blanks pushes the line down.
+- Double-clicking a dollar control option at the start of a line selects the `$` too (`gams.editor.studioDoubleClickDollar`).
 - Equation shortcut: typing `name..` (or `name(i,j)..`) offers the equation template with the name kept and the cursor on the first blank; a bare `..` offers the whole template.
 
 ### Changed

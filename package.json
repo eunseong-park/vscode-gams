@@ -411,6 +411,36 @@
         "category": "GAMS"
       },
       {
+        "command": "gams.blankOps.trimLeading",
+        "title": "Blank Operations: Trim Leading Spaces",
+        "category": "GAMS"
+      },
+      {
+        "command": "gams.blankOps.trimTrailing",
+        "title": "Blank Operations: Trim Trailing Spaces",
+        "category": "GAMS"
+      },
+      {
+        "command": "gams.blankOps.trim",
+        "title": "Blank Operations: Trim Leading and Trailing Spaces",
+        "category": "GAMS"
+      },
+      {
+        "command": "gams.blankOps.eolToSpace",
+        "title": "Blank Operations: EOL to Space (Join Lines)",
+        "category": "GAMS"
+      },
+      {
+        "command": "gams.blankOps.tabToSpace",
+        "title": "Blank Operations: TAB to Space",
+        "category": "GAMS"
+      },
+      {
+        "command": "gams.newLine",
+        "title": "Insert New Line with Studio Indentation",
+        "category": "GAMS"
+      },
+      {
         "command": "gams.openInStudio",
         "title": "Open in GAMS Studio",
         "category": "GAMS"
@@ -496,6 +526,23 @@
         "key": "ctrl+b",
         "mac": "cmd+b",
         "when": "editorTextFocus && editorLangId =~ /^gams(-inc)?$/ && config.gams.editor.studioParentheses"
+      },
+      {
+        "command": "gams.blankOps.eolToSpace",
+        "key": "ctrl+j",
+        "mac": "cmd+j",
+        "when": "editorTextFocus && !editorReadonly && editorLangId =~ /^gams(-inc)?$/"
+      },
+      {
+        "command": "gams.newLine",
+        "key": "enter",
+        "when": "editorTextFocus && !editorReadonly && editorLangId =~ /^gams(-inc)?$/ && config.gams.editor.studioAutoIndent && !editorHasMultipleSelections && !suggestWidgetVisible && !inSnippetMode"
+      }
+    ],
+    "submenus": [
+      {
+        "id": "gams.blankOps",
+        "label": "GAMS Blank Operations"
       }
     ],
     "menus": {
@@ -570,6 +617,33 @@
           "command": "gams.toggleBlockComment",
           "when": "editorLangId =~ /^gams(-inc)?$/ && !editorReadonly",
           "group": "gams@6"
+        },
+        {
+          "submenu": "gams.blankOps",
+          "when": "editorLangId =~ /^gams(-inc)?$/ && !editorReadonly",
+          "group": "gams@7"
+        }
+      ],
+      "gams.blankOps": [
+        {
+          "command": "gams.blankOps.trimLeading",
+          "group": "1_trim@1"
+        },
+        {
+          "command": "gams.blankOps.trimTrailing",
+          "group": "1_trim@2"
+        },
+        {
+          "command": "gams.blankOps.trim",
+          "group": "1_trim@3"
+        },
+        {
+          "command": "gams.blankOps.eolToSpace",
+          "group": "2_convert@1"
+        },
+        {
+          "command": "gams.blankOps.tabToSpace",
+          "group": "2_convert@2"
         }
       ],
       "commandPalette": [
@@ -644,6 +718,30 @@
         {
           "command": "gams.insertNewSection",
           "when": "editorLangId =~ /^gams(-inc)?$/"
+        },
+        {
+          "command": "gams.blankOps.trimLeading",
+          "when": "editorLangId =~ /^gams(-inc)?$/ && !editorReadonly"
+        },
+        {
+          "command": "gams.blankOps.trimTrailing",
+          "when": "editorLangId =~ /^gams(-inc)?$/ && !editorReadonly"
+        },
+        {
+          "command": "gams.blankOps.trim",
+          "when": "editorLangId =~ /^gams(-inc)?$/ && !editorReadonly"
+        },
+        {
+          "command": "gams.blankOps.eolToSpace",
+          "when": "editorLangId =~ /^gams(-inc)?$/ && !editorReadonly"
+        },
+        {
+          "command": "gams.blankOps.tabToSpace",
+          "when": "editorLangId =~ /^gams(-inc)?$/ && !editorReadonly"
+        },
+        {
+          "command": "gams.newLine",
+          "when": "false"
         },
         {
           "command": "gams.openInStudio",
@@ -912,6 +1010,16 @@
             "type": "boolean",
             "default": true,
             "markdownDescription": "Replaces VS Code's bracket colorization/matching in GAMS files with GAMS Studio's behavior: the parenthesis pair next to the cursor is highlighted (red for mismatched or unmatched ones), and Ctrl+B in GAMS editors jumps to the matching parenthesis instead of toggling the sidebar. Set to `false` to restore VS Code behavior (re-enable `editor.matchBrackets` for `[gams]` yourself)."
+          },
+          "gams.editor.studioAutoIndent": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Enter in GAMS editors indents like GAMS Studio instead of VS Code: the new line gets the bigger indentation of the previous and the next non-empty line (leading `/` characters count, e.g. in data blocks), trailing blanks of the broken line are removed, and Enter inside the leading blanks of a line pushes the line down unchanged. Respects `editor.autoIndent` (`none` keeps the leading blanks of the text behind the cursor) and `editor.insertSpaces`. Off by default: the extension then handles every Enter in GAMS editors, so text typed very quickly after Enter can land before the line break while the extension host is busy, and Enter between brackets no longer splits them onto separate lines."
+          },
+          "gams.editor.studioDoubleClickDollar": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Double-clicking the name of a dollar control option at the start of a line (e.g. `onText` in `$onText`) selects the `$` too, as in GAMS Studio."
           },
           "gams.editor.bracketNestingColors": {
             "type": "boolean",

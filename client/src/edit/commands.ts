@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as vscode from 'vscode';
 import { parseSectionInput, sectionHeader, toggleBlockComment, toggleLineComment } from './comments';
+import { BlankEdit, eolToSpaceEdits, mergeEdits, tabToSpaceEdits, trimEdits } from './blankOpsCore';
+import { registerNewLine } from './indent';
+import { registerDcoDoubleClick } from './dcoSelect';
 
 function commentOptions(): { insertSpace: boolean; ignoreEmptyLines: boolean } {
   const c = vscode.workspace.getConfiguration('editor').get<{ insertSpace?: boolean; ignoreEmptyLines?: boolean }>('comments');
@@ -66,8 +69,44 @@ async function insertSection(): Promise<void> {
   }, { undoStopBefore: true, undoStopAfter: true });
 }
 
+type BlankOp = 'trimLeading' | 'trimTrailing' | 'trim' | 'eolToSpace' | 'tabToSpace';
+
+/** Studio's "Blank Operations" (see blankOpsCore.ts); VS Code's built-ins differ (e.g. trailing-only, whole file). */
+async function blankOperation(op: BlankOp): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor || editor.document.isClosed) return;
+  const doc = editor.document;
+  const lines = Array.from({ length: doc.lineCount }, (_, i) => doc.lineAt(i).text);
+  const tabSize = typeof editor.options.tabSize === 'number' ? editor.options.tabSize : 4;
+  const edits: BlankEdit[] = editor.selections.flatMap((s) => {
+    const sel = { startLine: s.start.line, startCol: s.start.character, endLine: s.end.line, endCol: s.end.character };
+    switch (op) {
+      case 'trimLeading': return trimEdits(lines, sel, true, false);
+      case 'trimTrailing': return trimEdits(lines, sel, false, true);
+      case 'trim': return trimEdits(lines, sel, true, true);
+      case 'eolToSpace': return eolToSpaceEdits(lines, sel);
+      case 'tabToSpace': return tabToSpaceEdits(lines, sel, tabSize);
+    }
+  });
+  const merged = mergeEdits(edits);
+  if (merged.length === 0) return;
+  await editor.edit((b) => {
+    for (const e of merged) {
+      const r = new vscode.Range(e.startLine, e.startCol, e.endLine, e.endCol);
+      if (e.text) b.replace(r, e.text); else b.delete(r);
+    }
+  }, { undoStopBefore: true, undoStopAfter: true });
+}
+
 export function registerEditCommands(): vscode.Disposable {
   return vscode.Disposable.from(
+    vscode.commands.registerCommand('gams.blankOps.trimLeading', () => blankOperation('trimLeading')),
+    vscode.commands.registerCommand('gams.blankOps.trimTrailing', () => blankOperation('trimTrailing')),
+    vscode.commands.registerCommand('gams.blankOps.trim', () => blankOperation('trim')),
+    vscode.commands.registerCommand('gams.blankOps.eolToSpace', () => blankOperation('eolToSpace')),
+    vscode.commands.registerCommand('gams.blankOps.tabToSpace', () => blankOperation('tabToSpace')),
+    registerNewLine(),
+    registerDcoDoubleClick(),
     vscode.commands.registerCommand('gams.toggleLineComment', () => toggleLine()),
     vscode.commands.registerCommand('gams.addLineComment', () => toggleLine('comment')),
     vscode.commands.registerCommand('gams.removeLineComment', () => toggleLine('uncomment')),
