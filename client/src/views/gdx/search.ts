@@ -33,6 +33,8 @@ export interface SearchSpace {
   cols: number;
   /** texts to test for a cell (its value, plus row / column labels in the table view); undefined = not loaded */
   texts(r: number, c: number): readonly string[] | undefined;
+  /** columns that cannot match and are skipped (Studio 1.26: label columns without a matching label) */
+  skipCol?(c: number): boolean;
 }
 
 export interface SearchCursor {
@@ -63,6 +65,11 @@ export function searchStep(space: SearchSpace, cur: SearchCursor, dir: 1 | -1, m
   while (remaining > 0) {
     const r = Math.floor(pos / space.cols);
     const c = pos % space.cols;
+    if (space.skipCol?.(c)) {
+      pos = (pos + dir + total) % total;
+      remaining--;
+      continue;
+    }
     const t = space.texts(r, c);
     if (t === undefined) return { kind: 'need', r, c, cursor: { pos, remaining } };
     if (t.some(match)) return { kind: 'found', r, c };

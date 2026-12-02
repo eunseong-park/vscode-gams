@@ -16,14 +16,14 @@ To see all GDX files of your folder, use the **GDX Files** view in the GAMS side
 - Click a column title to sort. Click again to reverse.
 - To search all GDX files of your folder, run **GAMS: Find Symbol in GDX Files** (extra). Write words, or `type:par,var`, `dim:2`, `file:*scen*`, `/regex/`.
 - To find which symbols use a label, run **GAMS: Find Element in GDX Files** (extra).
-- Use the search box in the data area to find labels and values in the current view. `F3` goes to the next match. The buttons `Aa`, `.*` and `ab` mean match case, regular expression and whole cell.
+- Use the search box in the data area to find labels and values in the current view. Press `Enter` or `F3` to go to the next match; the matches are marked from then on. `Esc` removes the marks and keeps the text. The buttons `Aa`, `.*` and `ab` mean match case, regular expression and whole cell.
 
 ## What are the list, table and chart views?
 
 Use the buttons **List**, **Table** and **Chart** above the data.
 
 - **List**: one row per record. Variables and equations show Level, Marginal, Lower, Upper and Scale.
-- **Table**: a pivot table for symbols with two or more dimensions. Drag a dimension between the Rows and Columns boxes, or use **Transpose**. Pick the attribute to show for variables and equations.
+- **Table**: a pivot table for symbols with one or more dimensions. Drag a dimension between the Rows and Columns boxes, or use **Transpose**. For variables and equations, **Attribute** (Level, Marginal, ...) is a dimension too, so you can drag it to the rows or the columns.
 - **Chart**: bars or lines. Choose which dimension forms the series. **SVG** saves the chart as an image.
 
 ![Table view](images/gdx-table.png)
@@ -34,7 +34,7 @@ Use the buttons **List**, **Table** and **Chart** above the data.
 
 In the list view, click the filter icon in a column title.
 
-- On a label column, you get a list of labels. Search, tick or untick, then **Apply**. Regex, Case and Exact refine the search.
+- On a label column, you get a list of labels. Search, tick or untick, then **Apply**. Regex, Case and Exact refine the search. `Ctrl+click` (or middle click) a label to show only that label at once, `Shift+click` to tick or untick a range. **Selected first** puts the ticked labels on top; the viewer remembers this choice.
 - On a value column, enter a minimum and maximum. You can hide a range and choose to show UNDF, NA, +INF, -INF and EPS.
 
 **Reset** removes all filters and view settings of the symbol.
@@ -43,7 +43,10 @@ In the list view, click the filter icon in a column title.
 
 ## How do I change what the columns show?
 
-- **Attributes** chooses which columns (Level, Marginal, ...) of a variable or equation are visible.
+- **Attributes** chooses which columns (Level, Marginal, ...) of a variable or equation are visible. `Ctrl+click` (or middle click) an attribute to show only that one.
+- **Heatmap** colors the numbers from low (green) to high (red), per column. **Use Filter** scales the colors to the bounds of the value filter instead of the whole symbol. In the table view of a variable or equation, click an attribute name in the option row to choose which attribute is colored (`Ctrl+click` for several). The colors follow your color theme; set `gams.gdxViewer.heatmapLowColor` and `gams.gdxViewer.heatmapHighColor` to choose your own.
+- The line above the data shows how many records the view shows and how many the symbol has, for example `120/500 records`.
+- `Ctrl+Shift+Home` and `Ctrl+Shift+End` select from the current cell to the start or the end of the data.
 - **Preferences** sets the number format (general, fixed or scientific), precision and a thousands separator.
 - `Ctrl+R` fits the column widths.
 - `Ctrl+G` goes to a row number.

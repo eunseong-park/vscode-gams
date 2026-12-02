@@ -10,6 +10,8 @@ import type { LabelFilterState, ValueFilterState } from './query';
 import { isDefaultValueFilter } from './query';
 
 export const PROJ_SUFFIX = '_proj_';
+/** second projection that reorders the dimensions of a variable / equation (Studio 1.26 PROJ_SUFFIX2) */
+export const PROJ_SUFFIX2 = '_proj2_';
 export const FILTER_SUFFIX = '_filter_';
 
 export interface ConnectSymbol {
@@ -23,8 +25,14 @@ export interface ConnectSymbol {
   valueFilters?: Record<number, ValueFilterState>;
   /** visible attributes (level, marginal, lower, upper, scale) of variables / equations */
   attrs: boolean[];
-  /** table view active: number of column dimensions */
+  /** table view active: number of column dimensions (variables / equations: including the attribute when it is in the columns) */
   tableColDims?: number;
+  /**
+   * table view active: the dimension order, row dimensions then column dimensions; `dim` is the attribute
+   * pseudo-dimension of a variable / equation. Without it a variable / equation has its attribute as the last
+   * column dimension (and `tableColDims` does not count it).
+   */
+  tableOrder?: number[];
 }
 
 export interface SpecialSubstitutions {
@@ -82,6 +90,27 @@ export function yamlScalar(s: string): string {
 /** `(0,1,2)` index list of Studio's generateDomains. */
 export function domains(dim: number): string {
   return dim > 0 ? `(${Array.from({ length: dim }, (_, i) => i).join(',')})` : '';
+}
+
+/**
+ * Studio 1.26 generateDomainsNew: the table view's dimension order (`withAttr`: including the attribute
+ * pseudo-dimension `dim`; an order of the real dimensions only gets it appended), else the natural order.
+ */
+export function domainsNew(dim: number, order: readonly number[] | undefined, withAttr: boolean): string {
+  const ext = dim + (withAttr ? 1 : 0);
+  let o = order ? [...order] : [];
+  if (o.length === dim && withAttr) o = [...o, dim];
+  if (ext > 0 && o.length === ext) return `(${o.join(',')})`;
+  return domains(ext);
+}
+
+/** Table layout of a symbol for the Connect file: dimension order and number of column dimensions (attribute included). */
+function tableLayout(s: ConnectSymbol): { order?: number[]; colDims?: number } {
+  if (s.tableColDims === undefined) return {};
+  if (!isVarEqu(s.kind)) return { order: s.tableOrder, colDims: s.tableColDims };
+  if (s.tableOrder && s.tableOrder.includes(s.dim)) return { order: s.tableOrder, colDims: s.tableColDims };
+  // legacy layout: the attribute is the last column dimension
+  return { order: [...(s.tableOrder ?? Array.from({ length: s.dim }, (_, i) => i)), s.dim], colDims: s.tableColDims + 1 };
 }
 
 /** Studio generateSheetName: names over 31 characters are cut and numbered `~1`, `~2` ... */
@@ -174,16 +203,39 @@ export function generateConnectYaml(o: ConnectOptions): string {
     }
   }
 
-  // Projections: variables / equations select attributes
+  // Projections (Studio 1.26 generateProjections): variables / equations select attributes; a table view whose
+  // dimension order differs from the natural one is reordered by a (second) projection and sorted
+  const reordered = new Set<string>();
+  const sortCode = (n: string): string =>
+    `- PythonCode:\n    code: |\n      r = connect.container.data['${n}'].records\n      connect.container.data['${n}'].records=r.sort_values([c for c in r.columns])\n`;
   for (const s of o.symbols) {
-    if (!isVarEqu(s.kind)) continue;
-    const suffix = attributeSuffix(s.attrs, o.hiddenAttributes);
     const filtered = o.applyFilters && hasActiveFilter(s);
     const dom = domains(s.dim);
-    y += `- Projection:\n    name: ${s.name}${filtered ? FILTER_SUFFIX : ''}${suffix}${dom}\n    newName: ${s.name}${PROJ_SUFFIX}${dom}\n`;
-    if (!suffix) {
-      noAttributes.add(s.name);
-      y += '    asSet: True\n';
+    const { order } = tableLayout(s);
+    if (isVarEqu(s.kind)) {
+      const suffix = attributeSuffix(s.attrs, o.hiddenAttributes);
+      y += `- Projection:\n    name: ${s.name}${filtered ? FILTER_SUFFIX : ''}${suffix}${dom}\n    newName: ${s.name}${PROJ_SUFFIX}${dom}\n`;
+      if (!suffix) {
+        noAttributes.add(s.name);
+        y += '    asSet: True\n';
+      }
+      const withAttr = suffix !== '';
+      const natural = domains(s.dim + (withAttr ? 1 : 0));
+      const domNew = domainsNew(s.dim, order, withAttr);
+      if (domNew !== natural) {
+        reordered.add(s.name);
+        const finalName = `${s.name}${PROJ_SUFFIX2}`;
+        y += `- Projection:\n    name: ${s.name}${PROJ_SUFFIX}${natural}\n    newName: ${finalName}${domNew}\n`;
+        y += sortCode(finalName);
+      }
+    } else {
+      const domNew = domainsNew(s.dim, order, false);
+      if (domNew !== dom) {
+        // Studio projects the unfiltered symbol here; the filtered one is what the sheet shows
+        reordered.add(s.name);
+        y += `- Projection:\n    name: ${s.name}${filtered ? FILTER_SUFFIX : ''}${dom}\n    newName: ${s.name}${PROJ_SUFFIX}${domNew}\n`;
+        y += sortCode(`${s.name}${PROJ_SUFFIX}`);
+      }
     }
   }
 
@@ -201,13 +253,14 @@ export function generateConnectYaml(o: ConnectOptions): string {
   for (const s of o.symbols) {
     const filtered = o.applyFilters && hasActiveFilter(s);
     let name = filtered ? `${s.name}${FILTER_SUFFIX}` : s.name;
-    let colDim = s.tableColDims ?? 0;
+    const layout = tableLayout(s);
+    let colDim = layout.colDims ?? 0;
     if (isVarEqu(s.kind)) {
-      name = `${s.name}${PROJ_SUFFIX}`;
-      // the attribute index is the last (column) dimension; without attributes it is a set
-      if (!noAttributes.has(s.name)) colDim += 1;
-      else if (s.tableColDims) colDim = 0;
-    }
+      name = `${s.name}${reordered.has(s.name) ? PROJ_SUFFIX2 : PROJ_SUFFIX}`;
+      // without attributes the symbol is a set (list layout); in the list view the attributes are the columns
+      if (noAttributes.has(s.name)) colDim = 0;
+      else if (layout.colDims === undefined) colDim = 1;
+    } else if (reordered.has(s.name)) name = `${s.name}${PROJ_SUFFIX}`;
     y += `      - name: ${name}\n        range: ${yamlScalar(`${sheetNameFor(s.name, sheets)}!A1`)}\n        columnDimension: ${colDim}\n`;
   }
   return y;

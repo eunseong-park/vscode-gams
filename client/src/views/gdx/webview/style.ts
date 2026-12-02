@@ -2,7 +2,7 @@
 // Stylesheet of the GDX viewer webview (inlined with a CSP nonce; VS Code theme variables only, so it
 // follows light / dark / high-contrast themes).
 export const CSS = `
-:root{--rowh:22px;--bd:var(--vscode-panel-border,var(--vscode-widget-border,rgba(128,128,128,.35)))}
+:root{--rowh:22px;--bd:var(--vscode-panel-border,var(--vscode-widget-border,rgba(128,128,128,.35)));--heat-low:var(--vscode-charts-green,#37eb14);--heat-high:var(--vscode-charts-red,#ff3714)}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;padding:0}
 body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);background:var(--vscode-editor-background);overflow:hidden}
@@ -94,6 +94,10 @@ button.tg.on{background:var(--vscode-inputOption-activeBackground,rgba(128,128,1
 .selcell{background:var(--vscode-editor-selectionBackground)!important}
 .scroller:focus-within .selcell,.tblscroll:focus-within .selcell{background:var(--vscode-list-activeSelectionBackground)!important;color:var(--vscode-list-activeSelectionForeground)}
 .activecell{outline:1px solid var(--vscode-focusBorder);outline-offset:-1px}
+/* heatmap (Studio 1.26): the cell tone; selected cells mix in the selection color */
+.heat,.body .row:hover>div.heat:not(.selcell){background:var(--heat)}
+.heat.selcell{background:color-mix(in srgb,var(--vscode-editor-selectionBackground) 70%,var(--heat))!important}
+.scroller:focus-within .heat.selcell,.tblscroll:focus-within .heat.selcell{background:color-mix(in srgb,var(--vscode-list-activeSelectionBackground) 70%,var(--heat))!important}
 .match{background:var(--vscode-editor-findMatchHighlightBackground)!important;outline:1px solid var(--vscode-editor-findMatchHighlightBorder,transparent);outline-offset:-1px}
 .match.cur{background:var(--vscode-editor-findMatchBackground)!important;outline:1px solid var(--vscode-editor-findMatchBorder,var(--vscode-focusBorder))}
 /* pivot (table view) */
@@ -118,6 +122,12 @@ button.tg.on{background:var(--vscode-inputOption-activeBackground,rgba(128,128,1
 .prow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .plist{flex:1 1 auto;overflow:auto;min-height:80px;max-height:180px;border:1px solid var(--vscode-input-border,var(--bd))}
 .plabel{display:flex;padding:0 4px;white-space:nowrap}
+.plist.selfirst .plabel.off{background:rgba(128,128,128,.15);color:var(--vscode-descriptionForeground)}
+.reccount{color:var(--vscode-descriptionForeground)}
+.atag{display:inline-flex;align-items:center;padding:0 6px;border-radius:3px;border:1px solid var(--bd)}
+.atag.heatable{cursor:pointer}
+.atag.heated{background:var(--vscode-list-activeSelectionBackground);color:var(--vscode-list-activeSelectionForeground);border-color:transparent}
+.chip.attr{font-style:italic}
 .menu{position:fixed;z-index:100;min-width:200px;max-width:min(420px,96vw);padding:4px 0;box-sizing:border-box;background:var(--vscode-menu-background,var(--vscode-editorWidget-background));color:var(--vscode-menu-foreground,var(--vscode-foreground));border:1px solid var(--vscode-menu-border,var(--vscode-widget-border,var(--bd)));border-radius:5px;box-shadow:0 2px 8px var(--vscode-widget-shadow);outline:none}
 .mi{display:flex;align-items:center;gap:6px;padding:3px 12px 3px 6px;cursor:pointer;white-space:nowrap;outline:none}
 .mi:hover,.mi:focus{background:var(--vscode-menu-selectionBackground,var(--vscode-list-hoverBackground));color:var(--vscode-menu-selectionForeground,inherit)}

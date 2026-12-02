@@ -5,20 +5,51 @@
 // the user moves dimensions between the row and column area.
 
 export interface PivotState {
+  /**
+   * Dimensions in the row / column area. For variables / equations the number `dim` stands for the
+   * attribute pseudo-dimension (Level, Marginal, ...), which moves like any other dimension (Studio 1.26).
+   */
   rowDims: number[];
   colDims: number[];
-  /** value slot (0..4) shown for variables / equations; 0 otherwise */
+  /** value slot (0..4) of a pivot without the attribute pseudo-dimension (the chart); 0 otherwise */
   valueField: number;
 }
 
-export function defaultPivot(dim: number): PivotState {
-  const all = Array.from({ length: dim }, (_, i) => i);
-  return { rowDims: all.slice(0, Math.max(0, dim - 1)), colDims: all.slice(Math.max(0, dim - 1)), valueField: 0 };
+/**
+ * Studio 1.26 TableViewModel: dimensions in order, the attribute pseudo-dimension (`withAttr`) last; the
+ * columns hold the last real dimension (for dim > 1) plus the attribute.
+ */
+export function defaultPivot(dim: number, withAttr = false): PivotState {
+  const ext = dim + (withAttr ? 1 : 0);
+  const all = Array.from({ length: ext }, (_, i) => i);
+  const nCol = (dim > 1 ? 1 : 0) + (withAttr ? 1 : 0);
+  return { rowDims: all.slice(0, ext - nCol), colDims: all.slice(ext - nCol), valueField: 0 };
 }
 
-export function isValidPivot(p: PivotState, dim: number): boolean {
+/** Rows and columns partition the dimensions (plus the attribute pseudo-dimension `dim` with `withAttr`). */
+export function isValidPivot(p: PivotState, dim: number, withAttr = false): boolean {
+  const ext = dim + (withAttr ? 1 : 0);
   const all = [...p.rowDims, ...p.colDims].sort((a, b) => a - b);
-  return all.length === dim && all.every((d, i) => d === i);
+  return all.length === ext && all.every((d, i) => d === i);
+}
+
+/** Whether the pivot holds the attribute pseudo-dimension of a `dim`-dimensional variable / equation. */
+export const hasAttrDim = (p: PivotState, dim: number): boolean => p.rowDims.includes(dim) || p.colDims.includes(dim);
+
+/**
+ * A pivot of a variable / equation saved before the attribute became a dimension: the attribute was the last
+ * column dimension then, so it is appended there (the dimension layout is kept).
+ */
+export function withAttrDim(p: PivotState, dim: number): PivotState {
+  return hasAttrDim(p, dim) ? p : { ...p, colDims: [...p.colDims, dim] };
+}
+
+/** Position of the attribute pseudo-dimension: its axis and the index among that axis' dimensions. */
+export function attrPosition(p: PivotState, dim: number): { axis: 'row' | 'col'; pos: number } | undefined {
+  const r = p.rowDims.indexOf(dim);
+  if (r >= 0) return { axis: 'row', pos: r };
+  const c = p.colDims.indexOf(dim);
+  return c >= 0 ? { axis: 'col', pos: c } : undefined;
 }
 
 /** Move `dim` into the `target` area at position `pos` (end if omitted). Returns a new state. */

@@ -44,6 +44,23 @@ export class GridSelection {
     this.set(this.active.r + dr, this.active.c + dc, extend);
   }
 
+  /**
+   * Spreadsheet-style block selection (Studio 1.26, Ctrl+Shift+Home / End): the block from the active cell
+   * (it becomes the anchor) to (r, c), which becomes the active cell.
+   */
+  extendFromActive(r: number, c: number): void {
+    if (this.rows <= 0 || this.cols <= 0) return;
+    this.anchor = this.active ? { ...this.active } : { r: 0, c: 0 };
+    this.active = this.clampCell(r, c);
+  }
+
+  /** Ctrl+Home / Ctrl+End with an optional Shift: go to (or, with `extend`, select up to) a corner of the data. */
+  corner(end: boolean, extend: boolean): void {
+    const r = end ? this.rows - 1 : 0;
+    const c = end ? this.cols - 1 : 0;
+    if (extend) this.extendFromActive(r, c); else this.set(r, c);
+  }
+
   selectAll(): void {
     if (this.rows <= 0 || this.cols <= 0) return;
     this.anchor = { r: 0, c: 0 };

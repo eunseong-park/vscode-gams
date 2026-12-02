@@ -7,7 +7,7 @@
 import { DEFAULT_FORMAT, FormatOptions } from './format';
 import { DEFAULT_LAYOUT, LayoutState, sanitizeLayout } from './layout';
 import type { GdxSymbolInfo } from './model';
-import { defaultPivot, isValidPivot, PivotState } from './pivot';
+import { defaultPivot, isValidPivot, PivotState, withAttrDim } from './pivot';
 import { sanitizeWidths } from './columns';
 import { emptyFilters, ViewFilters, ViewSort, LabelFilterState, ValueFilterState, DEFAULT_VALUE_FILTER } from './query';
 
@@ -39,6 +39,11 @@ export interface SymView {
   /** column widths by column id (`k0..`, `v0..`, `text`, `tc` table data column, `tr0..` table row headers) */
   widths: Record<string, number>;
   chart: ChartState;
+  /** Studio 1.26 heatmap: on / off, scaled to the value filter bounds ("Use Filter") */
+  heatmap: boolean;
+  heatmapUseFilter: boolean;
+  /** heated attributes of a variable / equation in the table view (bit per attribute slot) */
+  heated: number;
 }
 
 export const ATTR_NAMES = ['Level', 'Marginal', 'Lower', 'Upper', 'Scale'] as const;
@@ -48,26 +53,31 @@ export const DEFAULT_SYM_FORMAT: SymFormat = { format: DEFAULT_FORMAT.format, pr
 export const isSetLike = (s: Pick<GdxSymbolInfo, 'kind'>): boolean => s.kind === 'Set' || s.kind === 'Alias';
 export const hasAttributes = (s: Pick<GdxSymbolInfo, 'kind'>): boolean => s.kind === 'Variable' || s.kind === 'Equation';
 
-/** Studio offers the table view for dim >= 2. */
-export const canTable = (s: Pick<GdxSymbolInfo, 'dim'>): boolean => s.dim >= 2;
+/** Studio (since 1.26) offers the table view for dim >= 1. */
+export const canTable = (s: Pick<GdxSymbolInfo, 'dim'>): boolean => s.dim >= 1;
 /** Charts need numbers: parameters, variables and equations with at least one dimension. */
 export const canChart = (s: Pick<GdxSymbolInfo, 'dim' | 'kind'>): boolean => s.dim >= 1 && !isSetLike(s);
 
-export function defaultSymView(s: Pick<GdxSymbolInfo, 'dim'>): SymView {
+type SymShape = Pick<GdxSymbolInfo, 'dim'> & Partial<Pick<GdxSymbolInfo, 'kind'>>;
+
+export function defaultSymView(s: SymShape): SymView {
   return {
     mode: 'list',
     filters: emptyFilters(),
-    pivot: defaultPivot(s.dim),
+    pivot: defaultPivot(s.dim, !!s.kind && hasAttributes({ kind: s.kind })),
     attrs: [true, true, true, true, true],
     squeezeDefaults: false,
     fmt: { ...DEFAULT_SYM_FORMAT },
     widths: {},
     chart: { type: 'bar', seriesDim: Math.max(0, s.dim - 1) },
+    heatmap: false,
+    heatmapUseFilter: false,
+    heated: 1,
   };
 }
 
 /** Studio "Reset symbol view to default": everything but the remembered widths. */
-export function resetSymView(s: Pick<GdxSymbolInfo, 'dim'>): SymView {
+export function resetSymView(s: SymShape): SymView {
   return defaultSymView(s);
 }
 
@@ -78,6 +88,12 @@ export function toggleAttr(attrs: readonly boolean[], i: number): boolean[] {
   if (next[i] && next.filter(Boolean).length <= 1) return next;
   next[i] = !next[i];
   return next;
+}
+
+/** Studio 1.26 quick select (Ctrl+click / middle click on an attribute): only that attribute stays checked. */
+export function quickSelectAttr(attrs: readonly boolean[], i: number): boolean[] {
+  if (i < 0 || i >= attrs.length) return attrs.slice();
+  return attrs.map((_, k) => k === i);
 }
 
 /** "Invert Selection" of the Attributes menu; an empty result is rejected (at least one stays checked). */
@@ -182,7 +198,9 @@ export function sanitizeSymView(raw: unknown, s: Pick<GdxSymbolInfo, 'dim' | 'ki
       colDims: Array.isArray(raw.pivot.colDims) ? (raw.pivot.colDims as number[]) : [],
       valueField: typeof raw.pivot.valueField === 'number' ? Math.max(0, Math.min(4, Math.floor(raw.pivot.valueField))) : 0,
     };
-    if (isValidPivot(p, s.dim)) v.pivot = p;
+    const attr = hasAttributes(s);
+    if (isValidPivot(p, s.dim, attr)) v.pivot = p;
+    else if (attr && isValidPivot(p, s.dim)) v.pivot = withAttrDim(p, s.dim);
   }
   if (Array.isArray(raw.attrs) && raw.attrs.length === 5 && raw.attrs.some((a) => a === true)) v.attrs = raw.attrs.map((a) => a === true);
   v.squeezeDefaults = raw.squeezeDefaults === true;
@@ -196,6 +214,9 @@ export function sanitizeSymView(raw: unknown, s: Pick<GdxSymbolInfo, 'dim' | 'ki
     };
   }
   v.widths = sanitizeWidths(raw.widths);
+  v.heatmap = raw.heatmap === true;
+  v.heatmapUseFilter = raw.heatmapUseFilter === true;
+  if (typeof raw.heated === 'number' && Number.isInteger(raw.heated) && raw.heated > 0 && raw.heated < 32) v.heated = raw.heated;
   if (isObj(raw.chart)) {
     v.chart.type = raw.chart.type === 'line' ? 'line' : 'bar';
     if (typeof raw.chart.seriesDim === 'number' && raw.chart.seriesDim >= 0 && raw.chart.seriesDim < Math.max(1, s.dim)) {
@@ -206,7 +227,7 @@ export function sanitizeSymView(raw: unknown, s: Pick<GdxSymbolInfo, 'dim' | 'ki
 }
 
 /** Whether a view differs from the default (only those are worth persisting). */
-export function isDefaultView(v: SymView, s: Pick<GdxSymbolInfo, 'dim'>): boolean {
+export function isDefaultView(v: SymView, s: SymShape): boolean {
   return JSON.stringify({ ...v, widths: {} }) === JSON.stringify({ ...defaultSymView(s), widths: {} }) && Object.keys(v.widths).length === 0;
 }
 
@@ -233,10 +254,22 @@ export function sanitizeState(raw: unknown): PersistedState {
 }
 
 /** Entries to persist: non-default views only, newest `MAX_PERSISTED_VIEWS`. */
-export function serializeViews(views: ReadonlyMap<string, SymView>, symbols: readonly Pick<GdxSymbolInfo, 'name' | 'dim'>[]): Record<string, SymView> {
+export function serializeViews(views: ReadonlyMap<string, SymView>, symbols: readonly (Pick<GdxSymbolInfo, 'name' | 'dim'> & Partial<Pick<GdxSymbolInfo, 'kind'>>)[]): Record<string, SymView> {
   const out: Record<string, SymView> = {};
-  const dims = new Map(symbols.map((s) => [s.name, s.dim] as const));
-  const entries = [...views.entries()].filter(([name, v]) => !isDefaultView(v, { dim: dims.get(name) ?? 0 }));
+  const shapes = new Map(symbols.map((s) => [s.name, s] as const));
+  const entries = [...views.entries()].filter(([name, v]) => !isDefaultView(v, shapes.get(name) ?? { dim: 0 }));
   for (const [name, v] of entries.slice(-MAX_PERSISTED_VIEWS)) out[name] = v;
   return out;
+}
+
+/**
+ * Record count of the symbol view (Studio 1.26 GdxSymbolView::updateRecordCount): `visible/total` and a tooltip.
+ * `visible` is the number of records the view shows (after the filters and the display limit); unknown: total only.
+ */
+export function recordCountText(visible: number | undefined, total: number, squeezed: boolean): { text: string; tooltip: string } {
+  const t = total.toLocaleString();
+  const unit = total === 1 ? 'record' : 'records';
+  if (visible === undefined) return { text: `${t} ${unit}`, tooltip: `${t} ${unit}.` };
+  const v = visible.toLocaleString();
+  return { text: `${v}/${t} ${unit}`, tooltip: `Showing ${v} of ${t} ${unit}${squeezed ? ' (default values squeezed)' : ''}.` };
 }

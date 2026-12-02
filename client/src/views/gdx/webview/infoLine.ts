@@ -10,7 +10,8 @@ import { hooks, S } from './state';
 export class InfoLine {
   readonly el = el('div', 'infoline');
 
-  update(): void {
+  /** `count`: the record count label (visible / total, Studio 1.26) */
+  update(count?: { text: string; tooltip: string }): void {
     const e = this.el;
     e.textContent = '';
     const s = S.selected;
@@ -22,7 +23,10 @@ export class InfoLine {
     const targets = domainTargets(s, S.symbols);
     const full = `${s.name}${s.dim ? `(${s.domain.join(',')})` : ''}, ${type}, ${s.dim} dimension${s.dim === 1 ? '' : 's'}, ${s.records.toLocaleString()} records${s.text ? ` - ${s.text}` : ''}`;
     e.title = full;
-    e.append(el('b', 'nm', s.name), el('span', 'dim', `${type} · ${s.dim}-dim · ${s.records.toLocaleString()} records`));
+    e.append(el('b', 'nm', s.name), el('span', 'dim', `${type} · ${s.dim}-dim ·`));
+    const rc = el('span', 'reccount', count?.text ?? `${s.records.toLocaleString()} records`);
+    rc.title = count?.tooltip ?? '';
+    e.append(rc);
     if (s.dim > 0) {
       const dom = el('span', 'domains');
       dom.append(el('span', 'dim', 'domain'));

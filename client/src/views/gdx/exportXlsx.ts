@@ -12,7 +12,8 @@
 //    element text, left out when the element has none); a scalar is one cell. Domain names are never written.
 //  * variables / equations get their attributes as one more column dimension: one header row whose label
 //    cells are blank and whose attribute cells are `level`, `marginal`, ...; the table view uses its own
-//    column dimensions, one header row each (blank above the row labels, repeated column labels filled in).
+//    column dimensions, one header row each (blank above the row labels, repeated column labels filled in),
+//    with the attribute wherever it was moved in the view (Studio 1.26: a row or column dimension).
 //  * numbers are written with 16 significant digits (openpyxl writes `%.16g`), special values as text.
 //  * aliases are written like the set they alias; an alias of the universe `*` is not exported (the
 //    Connect GDXReader does not support it, see exportExcel.ts).
@@ -22,7 +23,7 @@ import { setTextForFile } from './csv';
 import { SpecialSubstitutions, sheetNameFor } from './connect';
 import type { RecordsResult, TableResult } from './protocol';
 import type { SymbolKind } from './model';
-import type { PivotState } from './pivot';
+import { attrPosition, hasAttrDim, withAttrDim, type PivotState } from './pivot';
 import { keyNames } from '../gdxCompare/exportModel';
 import type { QueryParams } from './query';
 
@@ -40,6 +41,7 @@ export interface XlsxSymbolSpec {
   domain: string[];
   /** list layout, or the table (pivot) layout of the view */
   view: 'list' | 'table';
+  /** variables / equations: with the attribute pseudo-dimension `dim` (else it is the last column dimension) */
   pivot?: PivotState;
   /** attribute slots to write for variables / equations */
   slots: number[];
@@ -127,11 +129,12 @@ async function writeGdxXlsx(
     const isSet = s.kind === 'Set' || s.kind === 'Alias';
     // no attribute selected: Studio projects the variable / equation to a set (the labels only), as a list
     const keysOnly = isVE && s.slots.length === 0;
-    const table = s.view === 'table' && !!s.pivot && s.pivot.colDims.length > 0 && s.dim > 1 && !keysOnly;
+    const pivot = s.pivot && isVE ? withAttrDim(s.pivot, s.dim) : s.pivot;
+    const table = s.view === 'table' && !!pivot && pivot.colDims.length > 0 && s.dim >= 1 && !keysOnly;
     const hdr = s.headerRow === true;
     // header rows of the ON option: frozen, with an autofilter on the last header row
-    const frozenRows = table ? s.pivot!.colDims.length + (isVE ? 1 : 0) : 1;
-    const ws = wb.addWorksheet(sheet, hdr ? { views: [{ state: 'frozen', xSplit: table ? s.pivot!.rowDims.length : 0, ySplit: frozenRows }] } : undefined);
+    const frozenRows = table ? pivot!.colDims.length : 1;
+    const ws = wb.addWorksheet(sheet, hdr ? { views: [{ state: 'frozen', xSplit: table ? pivot!.rowDims.length : 0, ySplit: frozenRows }] } : undefined);
     const names = keyNames(s.domain, s.dim);
     let lastCol = 0;
     let rowsWritten = 0;
@@ -165,27 +168,34 @@ async function writeGdxXlsx(
         if (cutRows || r.records.length === 0 || offset >= r.total) break;
       }
     } else {
-      const p = s.pivot!;
-      const slots = isVE ? s.slots : [p.valueField];
-      const base = { symbolIndex: s.index, rowDims: p.rowDims, colDims: p.colDims, ...s.query, sort: undefined, path: gdxPath };
-      const first = await request<TableResult>('gams/gdxTable', { ...base, valueField: slots[0], rowOffset: 0, rowLimit: 0, colOffset: 0, colLimit: 1_000_000 });
-      // column tuples; variables / equations get the attribute as one more (last) column dimension
-      const heads: string[][] = isVE ? first.colHeaders.flatMap((h) => slots.map((i) => [...h, ATTRIBUTE_LABELS[i]])) : first.colHeaders;
+      const p = pivot!;
+      const ap = isVE && hasAttrDim(p, s.dim) ? attrPosition(p, s.dim) : undefined;
+      const base = {
+        symbolIndex: s.index, rowDims: p.rowDims, colDims: p.colDims, valueField: p.valueField, ...(ap ? { attrs: s.slots } : {}),
+        ...s.query, sort: undefined, path: gdxPath,
+      };
+      // the attribute labels as Connect writes them (`level`, `marginal`, ...)
+      const relabel = (h: readonly string[], axis: 'row' | 'col', slot: number | undefined): string[] => {
+        const out = [...h];
+        if (ap && ap.axis === axis && slot !== undefined) out[ap.pos] = ATTRIBUTE_LABELS[slot] ?? out[ap.pos];
+        return out;
+      };
+      const first = await request<TableResult>('gams/gdxTable', { ...base, rowOffset: 0, rowLimit: 0, colOffset: 0, colLimit: 1_000_000 });
+      const heads: string[][] = first.colHeaders.map((h, c) => relabel(h, 'col', first.colSlots?.[c]));
       if (heads.length > maxCols - p.rowDims.length) { cutCols = true; heads.length = Math.max(0, maxCols - p.rowDims.length); }
-      const headerRows = pivotHeaderRows(p.rowDims.length, p.colDims.length + (isVE ? 1 : 0), heads);
-      if (hdr) p.rowDims.forEach((d, k) => { headerRows[headerRows.length - 1][k] = names[d] ?? `uni_${d + 1}`; });
+      const headerRows = pivotHeaderRows(p.rowDims.length, p.colDims.length, heads);
+      if (hdr) p.rowDims.forEach((d, k) => { headerRows[headerRows.length - 1][k] = d === s.dim && isVE ? 'attribute' : names[d] ?? `uni_${d + 1}`; });
       for (const h of headerRows) add(h);
       lastCol = Math.min(p.rowDims.length + heads.length, maxCols);
-      const colCount = isVE ? Math.floor(heads.length / slots.length) : heads.length;
       outer: for (let off = 0; off < first.rowCount; off += TABLE_ROWS) {
-        const blocks = await Promise.all(slots.map((slot) => request<TableResult>('gams/gdxTable', {
-          ...base, valueField: slot, rowOffset: off, rowLimit: TABLE_ROWS, colOffset: 0, colLimit: first.colCount,
-        })));
-        const n = blocks[0].rowHeaders.length;
-        for (let r = 0; r < n; r++) {
-          const cells: ExcelJS.CellValue[] = [...blocks[0].rowHeaders[r]];
+        const b = await request<TableResult>('gams/gdxTable', { ...base, rowOffset: off, rowLimit: TABLE_ROWS, colOffset: 0, colLimit: heads.length });
+        for (let r = 0; r < b.rowHeaders.length; r++) {
+          const cells: ExcelJS.CellValue[] = relabel(b.rowHeaders[r], 'row', b.rowSlots?.[r]);
           // sets: the cells hold element texts (`Y` where an element has none, like Connect's table layout)
-          for (let c = 0; c < colCount; c++) for (const b of blocks) cells.push(isSet ? (b.cells[r][c] === null ? null : String(b.cells[r][c])) : cellValue(b.cells[r][c], sub));
+          for (let c = 0; c < heads.length; c++) {
+            const v = b.cells[r][c];
+            cells.push(isSet ? (v === null || v === undefined ? null : String(v)) : cellValue(v, sub));
+          }
           if (!add(cells)) { cutRows = true; break outer; }
         }
       }

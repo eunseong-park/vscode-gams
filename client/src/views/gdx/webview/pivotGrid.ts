@@ -12,6 +12,8 @@ import { el, textMeasurer } from './dom';
 export interface PivotCell {
   text: string;
   special?: boolean;
+  /** heatmap background (a CSS color) */
+  heat?: string;
 }
 
 export interface PivotSource {
@@ -139,12 +141,14 @@ export function createPivotGrid(container: HTMLElement, initial: PivotSource, op
         const pc = src.cell(r, c);
         let cls = 'tblc' + (src.numeric ? ' num' : '');
         if (pc?.special) cls += ' special';
+        if (pc?.heat) cls += ' heat';
         if (selection.contains(r, c)) cls += ' selcell';
         if (selection.active && selection.active.r === r && selection.active.c === c) cls += ' activecell';
         if (opts.isMatch?.(r, c)) cls += matchAt && matchAt.r === r && matchAt.c === c ? ' match cur' : ' match';
         const d = el('div', cls, pc?.text ?? '');
         if (pc?.text) d.title = pc.text;
         d.style.cssText = `left:${ax.contentPos(c, fx, left)}px;top:${y}px;width:${colW}px`;
+        if (pc?.heat) d.style.setProperty('--heat', pc.heat);
         d.dataset.r = String(r);
         d.dataset.c = String(c);
         frag.append(d);
@@ -297,8 +301,8 @@ export function createPivotGrid(container: HTMLElement, initial: PivotSource, op
       case 'ArrowLeft': selection.move(0, -1, e.shiftKey); break;
       case 'PageDown': selection.move(page, 0, e.shiftKey); break;
       case 'PageUp': selection.move(-page, 0, e.shiftKey); break;
-      case 'Home': mod ? selection.set(0, 0, e.shiftKey) : selection.set(selection.active?.r ?? 0, 0, e.shiftKey); break;
-      case 'End': mod ? selection.set(src.rowCount - 1, src.colCount - 1, e.shiftKey) : selection.set(selection.active?.r ?? 0, src.colCount - 1, e.shiftKey); break;
+      case 'Home': mod ? selection.corner(false, e.shiftKey) : selection.set(selection.active?.r ?? 0, 0, e.shiftKey); break;
+      case 'End': mod ? selection.corner(true, e.shiftKey) : selection.set(selection.active?.r ?? 0, src.colCount - 1, e.shiftKey); break;
       case 'a': case 'A': if (mod) selection.selectAll(); else handled = false; break;
       default: handled = false;
     }

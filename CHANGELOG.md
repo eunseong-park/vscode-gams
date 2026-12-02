@@ -7,9 +7,13 @@
 - **GAMS: Blank Operations** commands from GAMS Studio 1.26 (trim leading, trailing or both, EOL to space, TAB to space), also in an editor context submenu. `Ctrl+J` (`Cmd+J` on macOS) joins lines in GAMS editors, as in Studio.
 - Optional Studio-style indentation on Enter (`gams.editor.studioAutoIndent`, off by default): the new line gets the bigger indentation of the neighboring non-empty lines, trailing blanks are removed, and Enter inside the leading blanks pushes the line down.
 - Double-clicking a dollar control option at the start of a line selects the `$` too (`gams.editor.studioDoubleClickDollar`).
+- GDX viewer heatmap (GAMS Studio 1.26): numbers are colored from low to high per column, optionally scaled to the value filter bounds ("Use Filter"); disabled when it makes no sense. In the table view, choose which variable/equation attributes are colored (Ctrl+click for several). Colors follow the theme or `gams.gdxViewer.heatmapLowColor`/`heatmapHighColor`.
+- GDX viewer table view: the attribute (Level, Marginal, ...) of variables and equations is a dimension that can be moved between rows and columns; copy, CSV, Excel export and the generated Connect file follow the layout. The table view is also available for one-dimensional symbols.
+- GDX viewer: the symbol info shows visible/total records; label filters can list selected labels first (remembered) with a distinct background for unselected ones; Ctrl+click or middle-click selects a single label or attribute, Shift+click toggles a range; Ctrl+Shift+Home/End selects from the current cell to the start/end of the data.
 - Equation shortcut: typing `name..` (or `name(i,j)..`) offers the equation template with the name kept and the cursor on the first blank; a bare `..` offers the whole template.
 
 ### Changed
+- GDX viewer search highlights matches only once a search starts (Enter/F3); Esc removes the highlight and keeps the term. Label columns without a matching label are skipped.
 - Runs honor the output locations (`curdir`, `workdir`, `filestem`, `output`, `gdx`, `reference`) set in `gamsconfig.yaml` when finding the listing, GDX and reference files, as GAMS Studio 1.26.1 does. The configuration files are read from the GAMS standard locations, and entries limited by `minVersion`/`maxVersion` only apply to matching GAMS versions. Command-line values take precedence.
 - GDX Diff: one warning names the symbols whose differences are missing from the diff file because they would exceed the maximum dimension.
 - Model Library: a missing or broken library file no longer hides the other libraries (their errors are collected in the "GAMS Model Library" output), and the GAMS test library is no longer offered.

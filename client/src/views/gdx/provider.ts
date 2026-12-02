@@ -4,7 +4,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import type { LanguageClient } from 'vscode-languageclient/node';
 import type { GdxSymbolInfo } from './model';
-import type { ExcelExportRequest, RpcMethod, ToExtension, ToWebview } from './protocol';
+import type { ExcelExportRequest, HeatColors, RpcMethod, ToExtension, ToWebview } from './protocol';
 import { DEFAULT_SUBSTITUTIONS } from './connect';
 import { exportCsv } from './export';
 import { buildConnectYaml, defaultExportFiles, skippedNote, splitExportSymbols, validateExport, writeConnectFile, xlsxSpecs } from './exportExcel';
@@ -12,7 +12,8 @@ import { loadXlsx } from '../xlsx/load';
 import { registerGdxDiff } from './diff';
 import { detectSysdir } from '../../sysdir';
 import { releaseGdx } from '../../lsp';
-import { loadDisplayPrefs, loadExportHeaderRow, saveDisplayPrefs, saveExportHeaderRow } from './prefs';
+import { loadDisplayPrefs, loadExportHeaderRow, loadSelectedFirst, saveDisplayPrefs, saveExportHeaderRow, saveSelectedFirst } from './prefs';
+import { sanitizeHexColor } from './heatmap';
 import { CSS } from './webview/style';
 
 export const GDX_VIEW_TYPE = 'gams.gdxViewer';
@@ -119,7 +120,10 @@ export class GdxEditorProvider implements vscode.CustomReadonlyEditorProvider<Gd
     const sub = webview.onDidReceiveMessage(async (m: ToExtension) => {
       switch (m.type) {
         case 'ready':
-          post({ type: 'init', fileName: path.basename(fsPath), language: vscode.env.language, prefs: loadDisplayPrefs(), exportHeaderRow: loadExportHeaderRow() });
+          post({
+            type: 'init', fileName: path.basename(fsPath), language: vscode.env.language, prefs: loadDisplayPrefs(), exportHeaderRow: loadExportHeaderRow(),
+            selectedFirst: loadSelectedFirst(), heatColors: heatColors(),
+          });
           live.ready = true;
           if (live.queued !== undefined) { post({ type: 'select', name: live.queued }); live.queued = undefined; }
           break;
@@ -168,6 +172,9 @@ export class GdxEditorProvider implements vscode.CustomReadonlyEditorProvider<Gd
         case 'prefs':
           saveDisplayPrefs(m.prefs);
           break;
+        case 'selectedFirst':
+          saveSelectedFirst(m.on === true);
+          break;
         case 'clipboard':
           await vscode.env.clipboard.writeText(m.text);
           break;
@@ -182,10 +189,14 @@ export class GdxEditorProvider implements vscode.CustomReadonlyEditorProvider<Gd
         }
       }
     });
+    const cfg = vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('gams.gdxViewer')) post({ type: 'heatColors', colors: heatColors() });
+    });
     panel.onDidDispose(() => {
       livePanels.delete(live);
       if (timer) clearTimeout(timer);
       sub.dispose();
+      cfg.dispose();
       watcher.dispose();
       void releaseGdx(fsPath);
     });
@@ -225,6 +236,12 @@ export class GdxEditorProvider implements vscode.CustomReadonlyEditorProvider<Gd
     if (!c) return Promise.reject(new Error('The GAMS language server is not running.'));
     return c.sendRequest<T>(method, params);
   }
+}
+
+/** Heatmap tones of the settings `gams.gdxViewer.heatmapLowColor` / `heatmapHighColor` (invalid or empty: theme default). */
+function heatColors(): HeatColors {
+  const c = vscode.workspace.getConfiguration('gams.gdxViewer');
+  return { low: sanitizeHexColor(c.get('heatmapLowColor')), high: sanitizeHexColor(c.get('heatmapHighColor')) };
 }
 
 function errText(e: unknown): string {

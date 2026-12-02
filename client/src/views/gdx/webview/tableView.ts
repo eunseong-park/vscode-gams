@@ -4,15 +4,16 @@
 import { cellCount, CellRange, MAX_COPY_CELLS, tableCopyRows } from '../copy';
 import { widthsFor } from '../columns';
 import { formatValue } from '../format';
-import { keyHeader, normalizeValue } from '../model';
-import { blocksFor, LruMap, moveDim, transpose, VALUE_FIELD_NAMES } from '../pivot';
+import { GdxSymbolInfo, keyHeader, normalizeValue } from '../model';
+import { effectiveHeated, isHeated, toggleHeated } from '../heatmap';
+import { attrPosition, blocksFor, hasAttrDim, LruMap, moveDim, PivotState, transpose, VALUE_FIELD_NAMES } from '../pivot';
 import type { TableResult } from '../protocol';
 import { isDefaultValueFilter } from '../query';
-import { isSetLike } from '../symview';
+import { hasAttributes, isSetLike } from '../symview';
 import { el } from './dom';
 import { createPivotGrid, PivotCell, PivotGrid } from './pivotGrid';
 import { errText, isLimitError, rpc } from './rpc';
-import { copyValueText, displayFormat, hooks, queryParams, S } from './state';
+import { copyValueText, displayFormat, heatmapActive, heatOf, hooks, queryParams, S, valueCols } from './state';
 import { filterButton, isSpecial } from './listView';
 import { activeMatch, isMatchText } from './searchState';
 
@@ -28,8 +29,34 @@ export const table = {
   blockReq: new Map<string, Promise<void>>(),
   rowHdr: new Map<number, string[]>(),
   colHdr: new Map<number, string[]>(),
+  /** attribute slot of a row / column when the attribute pseudo-dimension is on that axis */
+  rowSlot: new Map<number, number>(),
+  colSlot: new Map<number, number>(),
+  /** records in the pivot (after the filters); undefined until the first block arrived */
+  records: undefined as number | undefined,
   grid: undefined as PivotGrid | undefined,
 };
+
+/** Header text of a pivot dimension: the domain with its index, or "Attribute" for the attribute pseudo-dimension. */
+export function dimTitle(s: Pick<GdxSymbolInfo, 'dim' | 'domain' | 'kind'>, d: number): string {
+  return d === s.dim && hasAttributes(s) ? 'Attribute' : keyHeader(s.domain, d);
+}
+
+/**
+ * Members of `gams/gdxTable` for the current view: the dimensions and, for variables / equations, the shown
+ * attributes (the Attributes menu; with "Squeeze Defaults" those holding only defaults are left out).
+ */
+export function tableParams(): { symbolIndex: number; rowDims: number[]; colDims: number[]; valueField: number; attrs?: number[] } {
+  const s = S.selected!;
+  const p = S.view.pivot;
+  const out = { symbolIndex: s.index, rowDims: p.rowDims, colDims: p.colDims, valueField: p.valueField };
+  return hasAttributes(s) && hasAttrDim(p, s.dim) ? { ...out, attrs: valueCols() } : out;
+}
+
+/** Attribute slot of a table cell (variables / equations), 0 for parameters. */
+function slotOf(r: number, c: number): number {
+  return table.rowSlot.get(r) ?? table.colSlot.get(c) ?? (hasAttributes(S.selected!) ? S.view.pivot.valueField : 0);
+}
 
 const bkey = (br: number, bc: number): string => `${br},${bc}`;
 
@@ -48,9 +75,8 @@ export function ensureBlock(br: number, bc: number): Promise<void> {
   const inflight = table.blockReq.get(key);
   if (inflight) return inflight;
   const g = S.gen;
-  const p = S.view.pivot;
   const prom = rpc<TableResult>('table', {
-    symbolIndex: S.selected.index, rowDims: p.rowDims, colDims: p.colDims, valueField: p.valueField,
+    ...tableParams(),
     rowOffset: br * TBL_ROWS, rowLimit: TBL_ROWS, colOffset: bc * TBL_COLS, colLimit: TBL_COLS, ...queryParams(false),
   }).then((m) => {
     if (g !== S.gen) return;
@@ -59,8 +85,11 @@ export function ensureBlock(br: number, bc: number): Promise<void> {
     table.blocks.set(key, m);
     table.rowCount = m.rowCount;
     table.colCount = m.colCount;
+    if (m.records !== undefined) table.records = m.records;
     m.rowHeaders.forEach((h, i) => table.rowHdr.set(m.rowOffset + i, h));
     m.colHeaders.forEach((h, i) => table.colHdr.set(m.colOffset + i, h));
+    m.rowSlots?.forEach((v, i) => table.rowSlot.set(m.rowOffset + i, v));
+    m.colSlots?.forEach((v, i) => table.colSlot.set(m.colOffset + i, v));
   }).catch((e: unknown) => {
     if (g !== S.gen) return;
     const msg = errText(e);
@@ -85,12 +114,19 @@ function source() {
     get colCount() { return table.colCount; },
     rowDimCount: Math.max(1, p.rowDims.length),
     colDimCount: p.colDims.length,
-    rowTitles: p.rowDims.length ? p.rowDims.map((d) => keyHeader(s.domain, d)) : [''],
+    rowTitles: p.rowDims.length ? p.rowDims.map((d) => dimTitle(s, d)) : [''],
     colFallback: 'Value',
     numeric: !isSetLike(s),
     cell(r: number, c: number): PivotCell | undefined {
       const v = cellOf(r, c);
-      return v === undefined ? undefined : { text: fmtCell(v), special: isSpecial(v) };
+      if (v === undefined) return undefined;
+      const cell: PivotCell = { text: fmtCell(v), special: isSpecial(v) };
+      if (v !== null && heatmapActive()) {
+        // variables / equations: only the heated attributes (Studio TableViewModel::data, UserRole)
+        const slot = slotOf(r, c);
+        if (!hasAttributes(s) || isHeated(effectiveHeated(S.view.heated, S.view.attrs), slot)) cell.heat = heatOf(slot, v);
+      }
+      return cell;
     },
     rowHeader: (r: number) => table.rowHdr.get(r),
     colHeader: (c: number) => table.colHdr.get(c),
@@ -132,6 +168,9 @@ export function resetTable(): void {
   table.blockReq.clear();
   table.rowHdr.clear();
   table.colHdr.clear();
+  table.rowSlot.clear();
+  table.colSlot.clear();
+  table.records = undefined;
   table.rowCount = 0;
   table.colCount = 0;
   S.loadError = '';
@@ -143,13 +182,21 @@ export function resetTable(): void {
   }
 }
 
+/** Header labels of a row / column without the attribute name (attributes are not searched, Studio NestedHeaderView). */
+function labelsOf(h: readonly string[] | undefined, p: PivotState, axis: 'row' | 'col'): string[] {
+  const s = S.selected!;
+  const ap = hasAttributes(s) ? attrPosition(p, s.dim) : undefined;
+  return (h ?? []).filter((_, k) => !(ap && ap.axis === axis && ap.pos === k));
+}
+
 export function tableTexts(r: number, c: number): readonly string[] | undefined {
   const v = cellOf(r, c);
   if (v === undefined) return undefined;
+  const p = S.view.pivot;
   const out = [fmtCell(v)];
-  // labels match at the first cell of their row / column (Studio matches every cell of a labelled row)
-  if (c === 0) out.push(...(table.rowHdr.get(r) ?? []));
-  if (r === 0) out.push(...(table.colHdr.get(c) ?? []));
+  // row labels match only in the first column (Studio 1.26 matchAndSelect); column labels only in the first row
+  if (c === 0) out.push(...labelsOf(table.rowHdr.get(r), p, 'row'));
+  if (r === 0) out.push(...labelsOf(table.colHdr.get(c), p, 'col'));
   return out;
 }
 
@@ -158,7 +205,7 @@ export function tableCopy(range: CellRange, withLabels: boolean): Promise<string
   const p = S.view.pivot;
   if (cellCount(range) > MAX_COPY_CELLS) { hooks.status('Selection too large to copy.'); return Promise.resolve(undefined); }
   return rpc<TableResult>('table', {
-    symbolIndex: s.index, rowDims: p.rowDims, colDims: p.colDims, valueField: p.valueField,
+    ...tableParams(),
     rowOffset: range.r0, rowLimit: range.r1 - range.r0 + 1, colOffset: range.c0, colLimit: range.c1 - range.c0 + 1, ...queryParams(false),
   }).then((m) => tableCopyRows(
     { r0: 0, r1: m.cells.length - 1, c0: 0, c1: (m.cells[0]?.length ?? 1) - 1 },
@@ -180,17 +227,21 @@ export function renderPivotBar(bar: HTMLElement): void {
   if (!s) return;
   const view = S.view;
   const p = view.pivot;
+  const ve = hasAttributes(s);
   const change = (): void => { hooks.persist(); hooks.rebuild(); };
+  // the attribute pseudo-dimension (number s.dim) of variables / equations moves like a domain (Studio 1.26)
+  const validDim = (d: number): boolean => Number.isInteger(d) && d >= 0 && (d < s.dim || (ve && d === s.dim));
   const zone = (title: string, dims: number[], target: 'row' | 'col'): HTMLElement => {
     const z = el('div', 'zone');
     z.append(el('span', 'zonelbl', title));
     const holder = el('span', 'chips');
     dims.forEach((d) => {
-      const chip = el('span', 'chip');
+      const isAttr = ve && d === s.dim;
+      const chip = el('span', isAttr ? 'chip attr' : 'chip');
       chip.draggable = true;
       chip.title = `Drag to reorder or move to ${target === 'row' ? 'columns' : 'rows'}`;
-      chip.append(el('span', undefined, keyHeader(s.domain, d)));
-      chip.append(filterButton(!!view.filters.labels[d], (b) => hooks.openLabelFilter(d, b)));
+      chip.append(el('span', undefined, dimTitle(s, d)));
+      if (!isAttr) chip.append(filterButton(!!view.filters.labels[d], (b) => hooks.openLabelFilter(d, b)));
       const mv = el('span', 'fbtn', '⇄');
       mv.title = target === 'row' ? 'Move to columns' : 'Move to rows';
       mv.onclick = () => { view.pivot = moveDim(view.pivot, d, target === 'row' ? 'col' : 'row'); change(); };
@@ -205,7 +256,7 @@ export function renderPivotBar(bar: HTMLElement): void {
       e.preventDefault();
       z.classList.remove('over');
       const d = Number(e.dataTransfer?.getData('text/plain'));
-      if (!Number.isInteger(d) || d < 0 || d >= s.dim) return;
+      if (!validDim(d)) return;
       const chips = Array.from(holder.children) as HTMLElement[];
       let pos = chips.findIndex((c) => e.clientX < c.getBoundingClientRect().left + c.offsetWidth / 2);
       if (pos < 0) pos = chips.length;
@@ -221,14 +272,28 @@ export function renderPivotBar(bar: HTMLElement): void {
   tr.title = 'Swap rows and columns';
   tr.onclick = () => { view.pivot = transpose(view.pivot); change(); };
   bar.append(tr);
-  if (s.kind === 'Variable' || s.kind === 'Equation') {
-    const sel = el('select');
-    sel.title = 'Attribute shown in the table';
-    VALUE_FIELD_NAMES.forEach((n, i) => { const o = el('option', undefined, n); o.value = String(i); sel.append(o); });
-    sel.value = String(p.valueField);
-    sel.onchange = () => { view.pivot = { ...view.pivot, valueField: Number(sel.value) }; change(); };
-    const f = view.filters.values[p.valueField];
-    bar.append(el('span', undefined, 'Attribute'), sel, filterButton(!!f && !isDefaultValueFilter(f), (b) => hooks.openValueFilter(view.pivot.valueField, b)));
+  if (ve) {
+    // one tag per shown attribute: its value filter and, with the heatmap on, the heated attribute selection
+    // (Studio 1.26: click an attribute in the filter header, Ctrl+click to heat several)
+    const heat = heatmapActive();
+    const tags = el('span', 'chips');
+    for (const slot of valueCols()) {
+      const t = el('span', 'atag' + (heat ? ' heatable' : '') + (heat && isHeated(effectiveHeated(view.heated, view.attrs), slot) ? ' heated' : ''));
+      t.append(el('span', undefined, VALUE_FIELD_NAMES[slot]));
+      const f = view.filters.values[slot];
+      t.append(filterButton(!!f && !isDefaultValueFilter(f), (b) => hooks.openValueFilter(slot, b)));
+      t.title = heat ? 'Click to color this attribute in the heatmap, Ctrl+click to add or remove it' : `Value filter of ${VALUE_FIELD_NAMES[slot]}`;
+      if (heat) {
+        t.onclick = (e) => {
+          view.heated = toggleHeated(effectiveHeated(view.heated, view.attrs), slot, e.ctrlKey || e.metaKey);
+          hooks.persist();
+          renderPivotBar(bar);
+          table.grid?.refresh();
+        };
+      }
+      tags.append(t);
+    }
+    bar.append(el('span', 'zonelbl', 'Attributes'), tags);
   } else if (s.kind === 'Parameter') {
     const f = view.filters.values[0];
     bar.append(filterButton(!!f && !isDefaultValueFilter(f), (b) => hooks.openValueFilter(0, b)));

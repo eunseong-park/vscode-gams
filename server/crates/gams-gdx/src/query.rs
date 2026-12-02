@@ -321,6 +321,66 @@ pub fn default_columns(t: &RawTable, is_var: bool, sub_type: i32) -> [bool; 5] {
     out
 }
 
+/// Bounds of one value column for the viewer's heatmap (Studio `GdxSymbol::loadData`: `mMinDouble`,
+/// `mMaxDouble`, `mAllEqual`): min / max over the ordinary values (special values and acronyms are
+/// skipped; `None` when there is none) and whether every record holds the same raw value.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ValueStats {
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    pub all_equal: bool,
+}
+
+/// [`ValueStats`] per value column (`stride` entries; none for sets).
+pub fn value_stats(t: &RawTable) -> Vec<ValueStats> {
+    if t.is_set {
+        return Vec::new();
+    }
+    (0..t.stride)
+        .map(|i| {
+            let mut s = ValueStats { min: None, max: None, all_equal: true };
+            let first = if t.is_empty() { 0.0 } else { t.val(0, i) };
+            for r in 0..t.len() {
+                let v = t.val(r, i);
+                if v < SV_UNDEF {
+                    s.min = Some(s.min.map_or(v, |m| m.min(v)));
+                    s.max = Some(s.max.map_or(v, |m| m.max(v)));
+                }
+                if s.all_equal && v != first {
+                    s.all_equal = false;
+                }
+            }
+            s
+        })
+        .collect()
+}
+
+/// Insert the attribute pseudo-dimension of a variable / equation (Studio 1.26 `TableViewModel`:
+/// the attribute can be dragged between rows and columns like a domain) into sorted header tuples.
+/// `headers` are the sorted tuples of the real dimensions on one axis, `pos` the position of the
+/// attribute among that axis' dimensions, `attrs` the shown attribute slots in order. Returns, for
+/// each expanded header, the index of its base header and its attribute slot. Headers sharing the
+/// dimensions before `pos` form a group that is repeated once per attribute, which is the order of
+/// the tuples sorted with the attribute at `pos`.
+pub fn expand_attr(headers: &[Vec<i32>], pos: usize, attrs: &[usize]) -> Vec<(u32, u8)> {
+    let mut out = Vec::with_capacity(headers.len() * attrs.len());
+    let mut s = 0;
+    while s < headers.len() {
+        let p = pos.min(headers[s].len());
+        let mut e = s + 1;
+        while e < headers.len() && headers[e].len() >= p && headers[e][..p] == headers[s][..p] {
+            e += 1;
+        }
+        for &a in attrs {
+            for i in s..e {
+                out.push((i as u32, a as u8));
+            }
+        }
+        s = e;
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -413,5 +473,32 @@ mod tests {
         assert_eq!(default_columns(&t, true, 99), [false; 5]);
         assert_eq!(default_columns(&RawTable { stride: 5, ..Default::default() }, true, 5), [false; 5]);
         assert!(default_columns(&t, false, 3)[3]); // =n=: ub +inf
+    }
+
+    #[test]
+    fn value_stats_skip_specials() {
+        let t = table(); // 2, EPS, -1, UNDF
+        let s = value_stats(&t);
+        assert_eq!(s, vec![ValueStats { min: Some(-1.0), max: Some(2.0), all_equal: false }]);
+        let eq = RawTable { dim: 1, stride: 2, is_set: false, keys: vec![1, 2], vals: vec![3.0, SV_PINF, 3.0, SV_PINF] };
+        let s = value_stats(&eq);
+        assert_eq!(s[0], ValueStats { min: Some(3.0), max: Some(3.0), all_equal: true });
+        assert_eq!(s[1], ValueStats { min: None, max: None, all_equal: true });
+        assert!(value_stats(&RawTable { is_set: true, stride: 1, ..Default::default() }).is_empty());
+        assert_eq!(value_stats(&RawTable { stride: 1, ..Default::default() }), vec![ValueStats { min: None, max: None, all_equal: true }]);
+    }
+
+    #[test]
+    fn expand_attr_groups_by_prefix() {
+        let h = vec![vec![1, 1], vec![1, 2], vec![2, 1]];
+        // innermost: each header repeated per attribute
+        assert_eq!(expand_attr(&h, 2, &[0, 2]), [(0, 0), (0, 2), (1, 0), (1, 2), (2, 0), (2, 2)]);
+        // outermost: the whole axis per attribute
+        assert_eq!(expand_attr(&h, 0, &[0, 1]), [(0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1)]);
+        // middle: grouped by the first dimension
+        assert_eq!(expand_attr(&h, 1, &[3, 4]), [(0, 3), (1, 3), (0, 4), (1, 4), (2, 3), (2, 4)]);
+        // attribute alone on the axis (one empty tuple)
+        assert_eq!(expand_attr(&[vec![]], 0, &[0, 1, 2]), [(0, 0), (0, 1), (0, 2)]);
+        assert!(expand_attr(&[], 0, &[0]).is_empty());
     }
 }

@@ -236,14 +236,29 @@ describe('native Excel writer of the viewer export', () => {
         const r = recs[q.symbolIndex];
         return { total: r.length, records: r.slice(q.offset, q.offset + q.limit) } as T;
       }
-      // gdxTable: 2 rows (s, t) x 2 columns (n, c); value = row*10+col+valueField/100
-      const rows = ['s', 't'];
-      const cols = ['n', 'c'];
+      // gdxTable: 2 rows (s, t) x 2 columns (n, c); value = row*10+col+slot/100 (slot: valueField, or the
+      // attribute of the row / column when the attribute pseudo-dimension 2 is in rowDims / colDims)
+      type Ax = { h: string[]; base: number; slot?: number };
+      const NAMES = ['Level', 'Marginal', 'Lower', 'Upper', 'Scale'];
+      const axis = (labels: string[], dims: number[]): Ax[] => {
+        const plain = labels.map((l, i): Ax => ({ h: [l], base: i }));
+        const pos = q.attrs ? dims.indexOf(2) : -1;
+        if (pos < 0) return plain;
+        const out: Ax[] = [];
+        if (pos === 0) for (const a of q.attrs) for (const x of plain) out.push({ h: [NAMES[a], ...x.h], base: x.base, slot: a });
+        else for (const x of plain) for (const a of q.attrs) out.push({ h: [...x.h, NAMES[a]], base: x.base, slot: a });
+        return out;
+      };
+      const rows = axis(['s', 't'], q.rowDims);
+      const cols = axis(['n', 'c'], q.colDims);
       const r0 = q.rowOffset, r1 = Math.min(rows.length, q.rowOffset + q.rowLimit);
+      const cut = cols.slice(0, q.colLimit);
+      const slots = (xs: Ax[]): number[] | undefined => (xs.some((x) => x.slot !== undefined) ? xs.map((x) => x.slot!) : undefined);
       return {
-        rowCount: 2, colCount: 2, rowOffset: r0, colOffset: 0, rowDims: q.rowDims, colDims: q.colDims,
-        rowHeaders: rows.slice(r0, r1).map((r) => [r]), colHeaders: cols.map((c) => [c]),
-        cells: rows.slice(r0, r1).map((_, ri) => cols.map((_c, ci) => (ri + r0) * 10 + ci + q.valueField / 100)),
+        rowCount: rows.length, colCount: cols.length, rowOffset: r0, colOffset: 0, rowDims: q.rowDims, colDims: q.colDims,
+        rowHeaders: rows.slice(r0, r1).map((r) => r.h), colHeaders: cut.map((c) => c.h),
+        rowSlots: slots(rows.slice(r0, r1)), colSlots: slots(cut),
+        cells: rows.slice(r0, r1).map((r) => cut.map((c) => r.base * 10 + c.base + (r.slot ?? c.slot ?? q.valueField) / 100)),
       } as T;
     };
     return { request, calls };
@@ -273,12 +288,13 @@ describe('native Excel writer of the viewer export', () => {
       spec({ name: 'x', index: 3, dim: 1, kind: 'Variable', domain: ['i'], slots: [0, 1, 2, 3] }),
       spec({ name: 't', index: 1, view: 'table', pivot: { rowDims: [0], colDims: [1], valueField: 0 } }),
       spec({ name: 'tx', index: 1, kind: 'Variable', view: 'table', pivot: { rowDims: [0], colDims: [1], valueField: 0 }, slots: [0, 1] }),
+      spec({ name: 'ta', index: 1, kind: 'Variable', view: 'table', pivot: { rowDims: [2, 0], colDims: [1], valueField: 0 }, slots: [0, 1] }),
     ];
     const res = await exportGdxXlsx(file, '/data/m.gdx', specs, sub, srv.request);
     assert.deepStrictEqual(res.truncated, []);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.readFile(file);
-    assert.deepStrictEqual(wb.worksheets.map((w) => w.name), ['d', 'i', 'x', 't', 'tx']);
+    assert.deepStrictEqual(wb.worksheets.map((w) => w.name), ['d', 'i', 'x', 't', 'tx', 'ta']);
     const vals = (name: string): unknown[][] => {
       const rows: unknown[][] = [];
       wb.getWorksheet(name)!.eachRow({ includeEmpty: false }, (r) => rows.push(Array.from((r.values as unknown[]).slice(1), (v) => v ?? '')));
@@ -293,6 +309,9 @@ describe('native Excel writer of the viewer export', () => {
     assert.deepStrictEqual(vals('t'), [['', 'n', 'c'], ['s', 0, 1], ['t', 10, 11]]);
     // variable table: attribute is the last column dimension -> two header rows, attributes side by side per column
     assert.deepStrictEqual(vals('tx'), [['', 'n', 'n', 'c', 'c'], ['', 'level', 'marginal', 'level', 'marginal'], ['s', 0, 0.01, 1, 1.01], ['t', 10, 10.01, 11, 11.01]]);
+    // Studio 1.26: the attribute moved to the rows (outermost) -> one header row, attribute labels in the first column
+    assert.deepStrictEqual(vals('ta'), [['', '', 'n', 'c'], ['level', 's', 0, 1], ['level', 't', 10, 11], ['marginal', 's', 0.01, 1.01], ['marginal', 't', 10.01, 11.01]]);
+    assert.ok(srv.calls.filter((c) => c.attrs).every((c) => c.attrs.join() === '0,1'));
     // filters are forwarded, sort never
     assert.ok(srv.calls.every((c) => c.sort === undefined && c.path === '/data/m.gdx'));
   });

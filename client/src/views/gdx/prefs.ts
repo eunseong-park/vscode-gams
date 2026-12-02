@@ -48,3 +48,12 @@ export function loadExportHeaderRow(): boolean {
 export function saveExportHeaderRow(on: boolean): void {
   if (store) void store.update(EXPORT_HEADER_KEY, on === true);
 }
+
+/** Label filter option "Selected items first" (Studio 1.26 user setting gdxSelectedItemsFirst, default off). */
+export const SELECTED_FIRST_KEY = 'gams.gdx.selectedItemsFirst';
+export function loadSelectedFirst(): boolean {
+  return store?.get<unknown>(SELECTED_FIRST_KEY) === true;
+}
+export function saveSelectedFirst(on: boolean): void {
+  if (store) void store.update(SELECTED_FIRST_KEY, on === true);
+}

@@ -11,7 +11,7 @@ import { isSetLike } from '../symview';
 import { el, icon } from './dom';
 import { createGrid, Grid, GridColumn, GridRow } from './grid';
 import { errText, isLimitError, rpc } from './rpc';
-import { copyValueText, displayFormat, hooks, queryParams, ROW_H, S, setNotice, valueCols } from './state';
+import { copyValueText, displayFormat, heatmapActive, heatOf, hooks, queryParams, ROW_H, S, setNotice, valueCols } from './state';
 import { activeMatch, isMatchText } from './searchState';
 import { widthsFor } from '../columns';
 
@@ -99,10 +99,17 @@ function rowCells(rec: GdxRecord): GridRow {
   const s = S.selected!;
   const cells: string[] = [...rec.keys.slice(0, s.dim)];
   const special: boolean[] = cells.map(() => false);
+  // Studio 1.26 heatmap: every value column of the list view is colored (its own min / max)
+  const heat: (string | undefined)[] | undefined = heatmapActive() ? cells.map(() => undefined) : undefined;
   if (isSetLike(s)) { cells.push(String(rec.values[0] ?? '')); special.push(false); } else {
-    for (const i of valueCols()) { const v = rec.values[i]; cells.push(cellText(v)); special.push(isSpecial(v)); }
+    for (const i of valueCols()) {
+      const v = rec.values[i];
+      cells.push(cellText(v));
+      special.push(isSpecial(v));
+      heat?.push(heatOf(i, v));
+    }
   }
-  return { cells, special };
+  return { cells, special, heat };
 }
 
 function source() {

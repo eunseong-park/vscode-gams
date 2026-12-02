@@ -4,12 +4,13 @@
 import { makeMatcher, SearchSpace, searchStep, startSearch } from '../search';
 import { el, iconButton } from './dom';
 import { ensurePage, PAGE, list, listColumnIds, listTexts, displayRows } from './listView';
-import { setActiveMatch, setSearchOptions } from './searchState';
+import { setActiveMatch, setSearchOptions, startHighlight } from './searchState';
+import { labelsOf } from './filters';
 import { table, tableTexts, ensureBlock } from './tableView';
 import { hooks, S } from './state';
 
 interface Target {
-  space(): SearchSpace;
+  space(skip?: ReadonlySet<number>): SearchSpace;
   load(r: number, c: number): Promise<void>;
   current(): { r: number; c: number } | undefined;
   show(r: number, c: number): void;
@@ -20,7 +21,7 @@ function target(): Target | undefined {
   if (S.view.mode === 'list' && list.grid) {
     const g = list.grid;
     return {
-      space: () => ({ rows: displayRows(), cols: listColumnIds().length, texts: listTexts }),
+      space: (skip) => ({ rows: displayRows(), cols: listColumnIds().length, texts: listTexts, skipCol: skip && ((c) => skip.has(c)) }),
       load: async (r) => { await ensurePage(Math.floor(r / PAGE)); },
       current: () => g.selection.active,
       show: (r, c) => g.goTo(r, c),
@@ -38,12 +39,38 @@ function target(): Target | undefined {
   return undefined;
 }
 
+/**
+ * Key columns of the list view in which no label matches (Studio 1.26 skips them): taken from the label lists
+ * of the symbol (fetched once per dimension; a dimension whose labels cannot be fetched is searched).
+ */
+async function skippedKeyColumns(match: (s: string) => boolean): Promise<Set<number>> {
+  const s = S.selected;
+  const out = new Set<number>();
+  if (!s || S.view.mode !== 'list') return out;
+  await Promise.all(Array.from({ length: s.dim }, async (_, d) => {
+    try {
+      if (!(await labelsOf(d)).some(match)) out.add(d);
+    } catch {
+      // unknown: search the column
+    }
+  }));
+  return out;
+}
+
 let token = 0;
 let statusEl: HTMLElement | undefined;
 const say = (t: string): void => { if (statusEl) statusEl.textContent = t; };
 
 export function cancelSearch(): void {
   token++;
+}
+
+/** Esc: stop a running search and remove the match highlight; the search term stays for F3 / Shift+F3. */
+export function endSearch(): void {
+  cancelSearch();
+  setSearchOptions(S.search);
+  list.grid?.refresh();
+  table.grid?.refresh();
 }
 
 /** Go to the next (1) / previous (-1) match, loading data on demand. */
@@ -53,10 +80,15 @@ export async function searchNext(dir: 1 | -1): Promise<void> {
   const tg = target();
   if (!tg) { say('Search is available in the list and table view.'); return; }
   const my = ++token;
+  startHighlight();
+  list.grid?.refresh();
+  table.grid?.refresh();
+  const skip = await skippedKeyColumns(match);
+  if (my !== token) return;
   let cur = startSearch(tg.space(), tg.current(), dir);
   if (!cur) { say('Nothing to search'); return; }
   for (;;) {
-    const sp = tg.space();
+    const sp = tg.space(skip);
     const step = searchStep(sp, cur, dir, match);
     if (my !== token) return;
     if (step.kind === 'found') {
@@ -101,7 +133,7 @@ export class SearchBar {
     this.input.oninput = () => { S.search.text = this.input.value; this.changed(); };
     this.input.onkeydown = (e) => {
       if (e.key === 'Enter') { e.preventDefault(); void searchNext(e.shiftKey ? -1 : 1); }
-      else if (e.key === 'Escape') { cancelSearch(); this.input.blur(); hooks.focusData(); }
+      else if (e.key === 'Escape') { endSearch(); this.input.blur(); hooks.focusData(); }
     };
   }
 

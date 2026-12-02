@@ -34,7 +34,8 @@ pub enum Job {
     /// `gams/gdxTable`: a window of the pivot (table) view.
     Table(Box<TableSpec>),
     /// `gams/gdxDefaults`: per value column, whether every record holds the default value
-    /// (`{ allDefault: [bool; 5] }`, empty for symbols other than variables / equations).
+    /// (`allDefault: [bool; 5]`, empty for symbols other than variables / equations), and the
+    /// heatmap bounds per value column (`stats: [{ min, max, allEqual }]`, empty for sets).
     Defaults { path: String, symbol_index: usize },
     /// `gams/gdxRelease`: close `path` (compared like all paths, see `gams_ref::path_key`), or
     /// every open file if `None`. Later requests reopen lazily.
@@ -58,6 +59,9 @@ pub struct TableSpec {
     pub row_dims: Option<Vec<usize>>,
     pub col_dims: Option<Vec<usize>>,
     pub value_field: usize,
+    /// shown attribute slots of a variable / equation when the attribute pseudo-dimension
+    /// (number `dim`) is part of `row_dims` / `col_dims` (default: all five)
+    pub attrs: Option<Vec<usize>>,
     pub row_offset: usize,
     pub row_limit: usize,
     pub col_offset: usize,
@@ -277,11 +281,13 @@ struct Derived {
     raws: Lru<Rc<RawTable>>,
     orders: Lru<Rc<Vec<u32>>>,
     pivots: Lru<Rc<Pivot>>,
+    /// attribute expansions of a pivot axis (`query::expand_attr`)
+    expands: Lru<Rc<Vec<(u32, u8)>>>,
 }
 
 impl Default for Derived {
     fn default() -> Self {
-        Derived { raws: Lru::new(2), orders: Lru::new(8), pivots: Lru::new(2) }
+        Derived { raws: Lru::new(2), orders: Lru::new(8), pivots: Lru::new(2), expands: Lru::new(2) }
     }
 }
 
@@ -294,11 +300,13 @@ impl Derived {
         self.raws.items.retain(|(k, _, _)| !k.starts_with(&pre));
         self.orders.items.retain(|(k, _, _)| !k.starts_with(&pre));
         self.pivots.items.retain(|(k, _, _)| !k.starts_with(&pre));
+        self.expands.items.retain(|(k, _, _)| !k.starts_with(&pre));
     }
     fn evict_idle(&mut self, now: Instant, idle: Duration) {
         self.raws.items.retain(|e| now.saturating_duration_since(e.1) < idle);
         self.orders.items.retain(|e| now.saturating_duration_since(e.1) < idle);
         self.pivots.items.retain(|e| now.saturating_duration_since(e.1) < idle);
+        self.expands.items.retain(|e| now.saturating_duration_since(e.1) < idle);
     }
 }
 
@@ -558,18 +566,34 @@ fn handle(sysdir: &Path, cache: &mut Cache<GdxFile>, derived: &mut Derived, job:
         Job::Defaults { path, symbol_index } => {
             let fk = file_key(&path)?;
             let g = open(sysdir, cache, &path)?;
-            let Some((idx, info)) = resolve(g, symbol_index)? else { return Ok(json!({ "allDefault": [] })) };
-            let is_var = match info.kind {
-                SymbolKind::Variable => true,
-                SymbolKind::Equation => false,
-                _ => return Ok(json!({ "allDefault": [] })),
-            };
+            let Some((idx, info)) = resolve(g, symbol_index)? else { return Ok(json!({ "allDefault": [], "stats": [] })) };
+            if matches!(info.kind, SymbolKind::Set | SymbolKind::Alias) {
+                return Ok(json!({ "allDefault": [], "stats": [] }));
+            }
             let t = raw_table(g, derived, &fk, idx)?;
-            Ok(json!({ "allDefault": query::default_columns(&t, is_var, info.sub_type) }))
+            let all_default: Vec<bool> = match info.kind {
+                SymbolKind::Variable => query::default_columns(&t, true, info.sub_type).to_vec(),
+                SymbolKind::Equation => query::default_columns(&t, false, info.sub_type).to_vec(),
+                _ => Vec::new(),
+            };
+            let stats: Vec<Json> =
+                query::value_stats(&t).iter().map(|s| json!({ "min": s.min, "max": s.max, "allEqual": s.all_equal })).collect();
+            Ok(json!({ "allDefault": all_default, "stats": stats }))
         }
         Job::Table(spec) => {
-            let TableSpec { path, symbol_index, row_dims, col_dims, value_field, row_offset, row_limit, col_offset, col_limit, query } =
-                *spec;
+            let TableSpec {
+                path,
+                symbol_index,
+                row_dims,
+                col_dims,
+                value_field,
+                attrs,
+                row_offset,
+                row_limit,
+                col_offset,
+                col_limit,
+                query,
+            } = *spec;
             let fk = file_key(&path)?;
             let g = open(sysdir, cache, &path)?;
             let Some((idx, info)) = resolve(g, symbol_index)? else {
@@ -585,15 +609,28 @@ fn handle(sysdir: &Path, cache: &mut Cache<GdxFile>, derived: &mut Derived, job:
                     (r, c)
                 }
             };
-            let mut all: Vec<usize> = row_dims.iter().chain(col_dims.iter()).copied().collect();
-            all.sort_unstable();
-            if all != (0..dim).collect::<Vec<_>>() {
-                return Err(format!("rowDims and colDims must partition the {dim} dimensions of {}", info.name));
-            }
             let slots = match info.kind {
                 SymbolKind::Variable | SymbolKind::Equation => 5,
                 _ => 1,
             };
+            // the attribute pseudo-dimension `dim` (variables / equations): position on its axis
+            let attr_row = if slots == 5 { row_dims.iter().position(|&d| d == dim) } else { None };
+            let attr_col = if slots == 5 { col_dims.iter().position(|&d| d == dim) } else { None };
+            let has_attr = attr_row.is_some() || attr_col.is_some();
+            let row_dims: Vec<usize> = row_dims.into_iter().filter(|&d| !has_attr || d != dim).collect();
+            let col_dims: Vec<usize> = col_dims.into_iter().filter(|&d| !has_attr || d != dim).collect();
+            let mut all: Vec<usize> = row_dims.iter().chain(col_dims.iter()).copied().collect();
+            all.sort_unstable();
+            if all != (0..dim).collect::<Vec<_>>() || (attr_row.is_some() && attr_col.is_some()) {
+                return Err(format!("rowDims and colDims must partition the {dim} dimensions of {}", info.name));
+            }
+            let attrs: Vec<usize> = match attrs {
+                Some(a) if !a.is_empty() => a,
+                _ => (0..5).collect(),
+            };
+            if has_attr && attrs.iter().any(|&a| a >= 5) {
+                return Err("attrs must be attribute slots 0..4".into());
+            }
             if value_field >= slots {
                 return Err(format!("valueField {value_field} out of range (0..{slots})"));
             }
@@ -614,33 +651,79 @@ fn handle(sysdir: &Path, cache: &mut Cache<GdxFile>, derived: &mut Derived, job:
                 Some(p) => p,
                 None => {
                     let p = Rc::new(query::pivot(&t, &order, &row_dims, &col_dims));
-                    derived.pivots.put(pkey, p.clone());
+                    derived.pivots.put(pkey.clone(), p.clone());
                     p
                 }
             };
-            let r0 = row_offset.min(pv.rows.len());
-            let r1 = row_offset.saturating_add(row_limit).min(pv.rows.len());
-            let c0 = col_offset.min(pv.cols.len());
-            let c1 = col_offset.saturating_add(col_limit).min(pv.cols.len());
-            let hdr = |g: &mut GdxFile, h: &[i32]| -> Vec<String> { h.iter().map(|&u| g.uel(u)).collect() };
-            let row_headers: Vec<Vec<String>> = pv.rows[r0..r1].iter().map(|h| hdr(g, h)).collect();
-            let col_headers: Vec<Vec<String>> = pv.cols[c0..c1].iter().map(|h| hdr(g, h)).collect();
+            // attribute axis: expanded index -> (base row / column, attribute slot)
+            let expand = |derived: &mut Derived, axis: &str, headers: &[Vec<i32>], pos: usize| -> Rc<Vec<(u32, u8)>> {
+                let key = format!("{pkey}|attr|{axis}|{pos}|{attrs:?}");
+                if let Some(e) = derived.expands.get(&key) {
+                    return e;
+                }
+                let e = Rc::new(query::expand_attr(headers, pos, &attrs));
+                derived.expands.put(key, e.clone());
+                e
+            };
+            let row_map = attr_row.map(|k| expand(derived, "r", &pv.rows, k));
+            let col_map = attr_col.map(|k| expand(derived, "c", &pv.cols, k));
+            let n_rows = row_map.as_ref().map_or(pv.rows.len(), |m| m.len());
+            let n_cols = col_map.as_ref().map_or(pv.cols.len(), |m| m.len());
+            let base = |map: &Option<Rc<Vec<(u32, u8)>>>, i: usize| -> (usize, Option<usize>) {
+                match map {
+                    Some(m) => (m[i].0 as usize, Some(m[i].1 as usize)),
+                    None => (i, None),
+                }
+            };
+            let r0 = row_offset.min(n_rows);
+            let r1 = row_offset.saturating_add(row_limit).min(n_rows);
+            let c0 = col_offset.min(n_cols);
+            let c1 = col_offset.saturating_add(col_limit).min(n_cols);
+            const ATTR_LABELS: [&str; 5] = ["Level", "Marginal", "Lower", "Upper", "Scale"];
+            let hdr = |g: &mut GdxFile, h: &[i32], attr: Option<(usize, usize)>| -> Vec<String> {
+                let mut v: Vec<String> = h.iter().map(|&u| g.uel(u)).collect();
+                if let Some((pos, slot)) = attr {
+                    v.insert(pos.min(v.len()), ATTR_LABELS[slot].to_string());
+                }
+                v
+            };
+            let rows: Vec<(usize, Option<usize>)> = (r0..r1).map(|r| base(&row_map, r)).collect();
+            let cols: Vec<(usize, Option<usize>)> = (c0..c1).map(|c| base(&col_map, c)).collect();
+            let row_headers: Vec<Vec<String>> =
+                rows.iter().map(|&(b, s)| hdr(g, &pv.rows[b], attr_row.zip(s))).collect();
+            let col_headers: Vec<Vec<String>> =
+                cols.iter().map(|&(b, s)| hdr(g, &pv.cols[b], attr_col.zip(s))).collect();
             let mut cells: Vec<Vec<Json>> = Vec::with_capacity(r1 - r0);
-            for r in r0..r1 {
+            for &(br, rs) in &rows {
                 cells.push(
-                    (c0..c1)
-                        .map(|c| match pv.cells.get(&(r as u32, c as u32)) {
-                            Some(&rec) => cell_json(g, &t, rec as usize, value_field),
+                    cols.iter()
+                        .map(|&(bc, cs)| match pv.cells.get(&(br as u32, bc as u32)) {
+                            Some(&rec) => cell_json(g, &t, rec as usize, rs.or(cs).unwrap_or(value_field)),
                             None => Json::Null, // missing cell stays blank (Studio)
                         })
                         .collect(),
                 );
             }
+            // report the dimensions as requested (with the attribute pseudo-dimension in place)
+            let with_attr = |dims: &[usize], pos: Option<usize>| -> Vec<usize> {
+                let mut v = dims.to_vec();
+                if let Some(p) = pos {
+                    v.insert(p.min(v.len()), dim);
+                }
+                v
+            };
             let mut out = json!({
-                "rowCount": pv.rows.len(), "colCount": pv.cols.len(), "rowOffset": r0, "colOffset": c0,
-                "rowDims": row_dims, "colDims": col_dims,
+                "rowCount": n_rows, "colCount": n_cols, "rowOffset": r0, "colOffset": c0,
+                "rowDims": with_attr(&row_dims, attr_row), "colDims": with_attr(&col_dims, attr_col),
                 "rowHeaders": row_headers, "colHeaders": col_headers, "cells": cells,
+                "records": order.len(),
             });
+            if attr_row.is_some() {
+                out["rowSlots"] = json!(rows.iter().map(|r| r.1).collect::<Vec<_>>());
+            }
+            if attr_col.is_some() {
+                out["colSlots"] = json!(cols.iter().map(|c| c.1).collect::<Vec<_>>());
+            }
             if t.is_set {
                 // per row one char per cell: `1` element with text, `0` element without text (its cell shows the
                 // placeholder `Y`), `-` no element (blank cell)
@@ -783,6 +866,8 @@ pub fn parse_job(method: &str, p: Json) -> Result<Job, String> {
         #[serde(default)]
         value_field: usize,
         #[serde(default)]
+        attrs: Option<Vec<usize>>,
+        #[serde(default)]
         row_offset: usize,
         #[serde(default = "default_limit")]
         row_limit: usize,
@@ -806,6 +891,7 @@ pub fn parse_job(method: &str, p: Json) -> Result<Job, String> {
             row_dims: r.row_dims,
             col_dims: r.col_dims,
             value_field: r.value_field,
+            attrs: r.attrs,
             row_offset: r.row_offset,
             row_limit: r.row_limit,
             col_offset: r.col_offset,
@@ -1042,9 +1128,53 @@ mod tests {
         assert_eq!(a[0], false); // level
         assert_eq!(a[2], true); // lower
         assert_eq!(a[4], true); // scale
-        // parameters have no default columns
+        // heatmap bounds: lower bound (all 0) and scale (all 1) are all equal
+        let st = r["stats"].as_array().unwrap();
+        assert_eq!(st.len(), 5);
+        assert_eq!((st[2]["allEqual"].as_bool(), st[4]["allEqual"].as_bool()), (Some(true), Some(true)));
+        assert_eq!(st[2]["min"], json!(0.0));
+        // parameters have no default columns but one value column with bounds
         let r = call(&mut c, &mut d, "gams/gdxDefaults", json!({"symbolIndex": 5}));
         assert_eq!(r["allDefault"], json!([]));
+        let st = r["stats"].as_array().unwrap();
+        assert_eq!(st.len(), 1);
+        assert!(st[0]["min"].as_f64().unwrap() <= st[0]["max"].as_f64().unwrap());
+        // sets have none
+        let r = call(&mut c, &mut d, "gams/gdxDefaults", json!({"symbolIndex": 1}));
+        assert_eq!(r["stats"], json!([]));
+    }
+
+    #[test]
+    fn table_attribute_dimension() {
+        if gams_capi::testing::sysdir_or_skip("table_attribute_dimension").is_none() {
+            return;
+        }
+        let mut c: Cache<GdxFile> = Cache::new(2, Duration::from_secs(60));
+        let mut d = Derived::default();
+        // flow(d,s): the attribute (pseudo-dimension 2) innermost in the columns, level and marginal shown
+        let t = call(&mut c, &mut d, "gams/gdxTable", json!({"symbolIndex": 6, "rowDims": [0], "colDims": [1, 2], "attrs": [0, 1]}));
+        assert_eq!((t["rowCount"].as_u64(), t["colCount"].as_u64()), (Some(2), Some(4)));
+        assert_eq!(t["colDims"], json!([1, 2]));
+        assert_eq!(t["colHeaders"][0][1], "Level");
+        assert_eq!(t["colHeaders"][1][1], "Marginal");
+        assert_eq!(t["colHeaders"][0][0], t["colHeaders"][1][0]);
+        assert_eq!(t["colSlots"], json!([0, 1, 0, 1]));
+        assert_eq!(t["records"], 4);
+        // level cells equal the plain pivot with valueField 0, marginal cells with valueField 1
+        let lv = call(&mut c, &mut d, "gams/gdxTable", json!({"symbolIndex": 6, "rowDims": [0], "colDims": [1], "valueField": 0}));
+        let mv = call(&mut c, &mut d, "gams/gdxTable", json!({"symbolIndex": 6, "rowDims": [0], "colDims": [1], "valueField": 1}));
+        assert_eq!(t["cells"][1][2], lv["cells"][1][1]);
+        assert_eq!(t["cells"][1][3], mv["cells"][1][1]);
+        // the attribute outermost in the rows: all level rows first
+        let t = call(&mut c, &mut d, "gams/gdxTable", json!({"symbolIndex": 6, "rowDims": [2, 0], "colDims": [1], "attrs": [0, 1]}));
+        assert_eq!(t["rowCount"], 4);
+        assert_eq!(t["rowSlots"], json!([0, 0, 1, 1]));
+        assert_eq!(t["rowHeaders"][2][0], "Marginal");
+        assert_eq!(t["rowDims"], json!([2, 0]));
+        // the attribute in both axes is an error
+        let mut p = json!({"symbolIndex": 6, "rowDims": [0, 2], "colDims": [1, 2]});
+        p["path"] = json!(fixture());
+        assert!(handle(&sysdir(), &mut c, &mut d, parse_job("gams/gdxTable", p).unwrap()).is_err());
     }
 
     #[test]

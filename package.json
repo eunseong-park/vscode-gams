@@ -831,6 +831,20 @@
             "default": "name",
             "description": "Initial sort order of \"Find Symbol in GDX Files\" (name, file or modification time)."
           },
+          "gams.gdxViewer.heatmapLowColor": {
+            "type": "string",
+            "default": "",
+            "pattern": "^(#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8}))?$",
+            "patternErrorMessage": "Use #rgb, #rrggbb (or with alpha) or leave empty.",
+            "markdownDescription": "Color of the low values in the GDX viewer heatmap (`#rrggbb`). Empty: the green chart color of the current color theme."
+          },
+          "gams.gdxViewer.heatmapHighColor": {
+            "type": "string",
+            "default": "",
+            "pattern": "^(#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8}))?$",
+            "patternErrorMessage": "Use #rgb, #rrggbb (or with alpha) or leave empty.",
+            "markdownDescription": "Color of the high values in the GDX viewer heatmap (`#rrggbb`). Empty: the red chart color of the current color theme."
+          },
           "gams.userModelLibraryDir": {
             "type": "string",
             "default": "",

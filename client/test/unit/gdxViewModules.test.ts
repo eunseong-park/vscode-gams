@@ -148,7 +148,9 @@ describe('gdx view state persistence', () => {
   it('sanitizes garbage and invalid combinations', () => {
     const s = sym({ dim: 1, kind: 'Parameter' });
     const bad = sanitizeSymView({ mode: 'table', attrs: [false, false, false, false, false], sort: { column: 99 }, pivot: { rowDims: [5], colDims: [] }, fmt: { format: 'z', precision: -3 }, widths: { a: 'x' } }, s);
-    assert.strictEqual(bad.mode, 'list'); // table needs dim >= 2
+    assert.strictEqual(bad.mode, 'table'); // Studio 1.26: table view for dim >= 1
+    assert.deepStrictEqual(bad.pivot, { rowDims: [0], colDims: [], valueField: 0 }); // invalid pivot -> default
+    assert.strictEqual(sanitizeSymView({ mode: 'table' }, sym({ dim: 0, kind: 'Parameter' })).mode, 'list'); // scalars have none
     assert.deepStrictEqual(bad.attrs, [true, true, true, true, true]);
     assert.strictEqual(bad.sort, undefined);
     assert.strictEqual(bad.fmt.format, 'g');

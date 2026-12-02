@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Toolbar of the data panel: one fixed-height row of icon buttons with tooltips; what does not
 // fit moves into the "..." menu. Attributes / Preferences menus follow Studio's GdxSymbolView.
-import { hasAttributes, ATTR_NAMES, canChart, canTable, invertAttrs, isSetLike, toggleAttr, ViewMode } from '../symview';
+import { hasAttributes, ATTR_NAMES, canChart, canTable, invertAttrs, isSetLike, quickSelectAttr, toggleAttr, ViewMode } from '../symview';
+import { heatmapDisabledReason } from '../heatmap';
 import { el, icon, iconButton } from './dom';
 import { openMenu, OverflowToolbar, ToolItem } from './menus';
-import { S } from './state';
+import { heatmapActive, S } from './state';
 
 export interface ToolbarActions {
   togglePanel(): void;
@@ -13,6 +14,8 @@ export interface ToolbarActions {
   forward(): void;
   setMode(m: ViewMode): void;
   attrsChanged(): void;
+  toggleHeatmap(): void;
+  toggleHeatmapFilter(): void;
   prefsChanged(): void;
   reset(): void;
   toggleHeader(): void;
@@ -22,6 +25,8 @@ export interface ToolbarActions {
   autoResize(): void;
   goToRow(): void;
 }
+
+const HEAT_TIP = 'Heatmap: color numerical cells according to their values';
 
 export class Toolbar {
   readonly tb = new OverflowToolbar();
@@ -53,6 +58,8 @@ export class Toolbar {
     sep();
     dropdown('attrs', 'columns', 'Hide/Show specific value columns', 'Attributes', (anchor) => this.openAttributes(anchor));
     dropdown('prefs', 'prefs', 'Number format preferences', 'Preferences', (anchor) => this.openPrefs(anchor));
+    btn('heatmap', 'heat', HEAT_TIP, () => a.toggleHeatmap(), { label: 'Heatmap' }, 'Heatmap');
+    btn('heatfilter', 'filter', 'Scale the heatmap to the min / max of the value filters', () => a.toggleHeatmapFilter(), { label: 'Heatmap: Use Filter' }, 'Use Filter');
     btn('reset', 'reset', 'Reset symbol view to default', () => a.reset(), { label: 'Reset symbol view' }, 'Reset');
     btn('header', 'info', 'Hide/Show search bar and symbol info', () => a.toggleHeader(), { label: 'Hide/Show search bar and symbol info' });
     btn('export', 'export', 'Export the current view (with filters) to a CSV file', () => a.exportCsv(), { label: 'Export CSV' }, 'Export');
@@ -87,12 +94,25 @@ export class Toolbar {
         r.setAttribute('aria-checked', String(S.view.attrs[i]));
       });
       ATTR_NAMES.forEach((n, i) => {
-        rows.push(m.item(n === 'Lower' ? 'Lower Bound' : n === 'Upper' ? 'Upper Bound' : n, () => { S.view.attrs = toggleAttr(S.view.attrs, i); refresh(); this.a.attrsChanged(); }, { checked: S.view.attrs[i], keepOpen: true }));
+        const row = m.item(n === 'Lower' ? 'Lower Bound' : n === 'Upper' ? 'Upper Bound' : n, () => { S.view.attrs = toggleAttr(S.view.attrs, i); refresh(); this.a.attrsChanged(); }, { checked: S.view.attrs[i], keepOpen: true });
+        row.title = 'Ctrl+click or middle-click: show only this attribute';
+        // Studio 1.26 quick select: Ctrl+click / middle click (on press) keeps only this attribute and closes the menu
+        row.addEventListener('mousedown', (e) => {
+          if (e.button === 1 || (e.button === 0 && (e.ctrlKey || e.metaKey))) {
+            e.preventDefault();
+            e.stopPropagation();
+            S.view.attrs = quickSelectAttr(S.view.attrs, i);
+            m.close();
+            this.a.attrsChanged();
+          }
+        });
+        row.addEventListener('click', (e) => { if (e.ctrlKey || e.metaKey) e.stopImmediatePropagation(); }, true);
+        rows.push(row);
       });
       m.sep();
       m.item('Invert Selection', () => { S.view.attrs = invertAttrs(S.view.attrs); refresh(); this.a.attrsChanged(); }, { keepOpen: true });
-      if (S.view.mode === 'table' || S.view.mode === 'chart') {
-        m.widget(el('div', 'mnote', 'The table and chart show one attribute at a time (selector in their option row).'));
+      if (S.view.mode === 'chart') {
+        m.widget(el('div', 'mnote', 'The chart shows one attribute at a time (selector in its option row).'));
       }
     });
   }
@@ -124,7 +144,7 @@ export class Toolbar {
       syncSq();
       const sqd = el('input'); sqd.type = 'checkbox'; sqd.checked = S.view.squeezeDefaults;
       sqd.disabled = !s || !hasAttributes(s);
-      sqd.title = 'Hide value columns in which every record has the default value (variables and equations, list view)';
+      sqd.title = 'Hide attributes in which every record has the default value (variables and equations)';
       const th = el('input'); th.type = 'checkbox'; th.checked = S.thousands;
       th.title = 'Group digits of displayed values (not applied to copy and export)';
       const row = (label: string, ctl: HTMLElement): HTMLElement => { const r = el('label', 'prow2'); r.append(ctl, label); return r; };
@@ -154,6 +174,17 @@ export class Toolbar {
     set('chart', { on: mode === 'chart', disabled: !s || !canChart(s) });
     set('attrs', { disabled: !s || !hasAttributes(s), hidden: !!s && isSetLike(s) });
     set('reset', { disabled: !s });
+    // Studio 1.26: disabled (with the reason in the tooltip) when a heatmap makes no sense
+    const st = s ? S.stats.get(s.index) : undefined;
+    const reason = mode === 'chart' && s ? 'not available in the chart view'
+      : heatmapDisabledReason({ symbol: !!s, numeric: !!s && !isSetLike(s), stats: st?.stats, error: st?.error, useFilter: S.view.heatmapUseFilter });
+    set('heatmap', { on: heatmapActive(), disabled: reason !== '' });
+    set('heatfilter', { on: S.view.heatmapUseFilter, disabled: reason !== '' });
+    this.btn('heatmap').title = reason ? `${HEAT_TIP} (disabled: ${reason})` : HEAT_TIP;
+    this.items.get('heatmap')!.checked = () => heatmapActive();
+    this.items.get('heatmap')!.disabled = () => reason !== '';
+    this.items.get('heatfilter')!.checked = () => S.view.heatmapUseFilter;
+    this.items.get('heatfilter')!.disabled = () => reason !== '';
     set('prefs', { disabled: !s });
     set('export', { disabled: !s || mode === 'chart' });
     set('copy', { disabled: !s || mode === 'chart' });

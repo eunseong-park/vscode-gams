@@ -2,10 +2,10 @@
 // Label and value filter dialogs (Studio LabelFilterDialog / ValueFilterDialog) as small popups.
 import { keyHeader, VALUE_COLUMNS } from '../model';
 import {
-  DEFAULT_VALUE_FILTER, filterFromSelection, isDefaultValueFilter, labelSelection, matchLabels, parseBound, ValueFilterState,
+  DEFAULT_VALUE_FILTER, filterFromSelection, isDefaultValueFilter, labelSelection, matchLabels, parseBound, selectedFirst, toggleLabelRange, ValueFilterState,
 } from '../query';
 import { el } from './dom';
-import { errText, rpc } from './rpc';
+import { errText, rpc, send } from './rpc';
 import { hooks, S } from './state';
 
 const popup = el('div', 'popup');
@@ -31,7 +31,7 @@ document.addEventListener('mousedown', (e) => {
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopup(); });
 
-async function labelsOf(dim: number): Promise<string[]> {
+export async function labelsOf(dim: number): Promise<string[]> {
   const s = S.selected!;
   const key = `${s.index}:${dim}`;
   let l = labelsCache.get(key);
@@ -73,24 +73,59 @@ export async function openLabelFilter(dim: number, anchorEl: HTMLElement): Promi
   const l2 = el('label'); l2.append(cs, 'Case');
   const l3 = el('label'); l3.append(ex, 'Exact');
   opts.append(l1, l2, l3);
+  // Studio 1.26 "Selected items first": checked labels on top, unchecked ones with a distinct background
+  const sf = el('input'); sf.type = 'checkbox'; sf.checked = S.selectedFirst;
+  const l4 = el('label'); l4.append(sf, 'Selected first');
+  l4.title = 'Sort the checked labels first (remembered)';
+  opts.append(l4);
   const list = el('div', 'plist');
+  list.title = 'Ctrl+click or middle-click: filter by this label only; Shift+click: toggle a range';
   const info = el('div', 'status');
-  const shown = (): string[] => matchLabels(all, search.value, { regex: rx.checked, caseSensitive: cs.checked, exact: ex.checked });
+  const shown = (): string[] => {
+    const m = matchLabels(all, search.value, { regex: rx.checked, caseSensitive: cs.checked, exact: ex.checked });
+    return S.selectedFirst ? selectedFirst(m, checked) : m;
+  };
   const MAXROWS = 400;
   const infoText = (n: number): string =>
     `${checked.size.toLocaleString()} of ${all.length.toLocaleString()} checked; ${n.toLocaleString()} match${n > MAXROWS ? ` (first ${MAXROWS} listed)` : ''}`;
+  /** index (in the drawn list) of the last clicked label: start of a Shift+click range */
+  let lastClicked: number | undefined;
   const draw = (): void => {
     list.textContent = '';
+    list.classList.toggle('selfirst', S.selectedFirst);
     const sh = shown();
-    for (const l of sh.slice(0, MAXROWS)) {
-      const row = el('label', 'plabel');
+    sh.slice(0, MAXROWS).forEach((l, i) => {
+      const row = el('label', 'plabel' + (checked.has(l) ? '' : ' off'));
       const cb = el('input'); cb.type = 'checkbox'; cb.checked = checked.has(l);
-      cb.onchange = () => { if (cb.checked) checked.add(l); else checked.delete(l); info.textContent = infoText(sh.length); };
+      cb.onchange = () => {
+        if (cb.checked) checked.add(l); else checked.delete(l);
+        lastClicked = i;
+        // the sorted list follows the check state (Studio's proxy model sorts dynamically)
+        if (S.selectedFirst) draw(); else { row.classList.toggle('off', !cb.checked); info.textContent = infoText(sh.length); }
+      };
+      // quick select on press (Studio 1.26): only this label, applied at once
+      row.addEventListener('mousedown', (e) => {
+        if (e.button === 1 || (e.button === 0 && (e.ctrlKey || e.metaKey))) {
+          e.preventDefault();
+          checked.clear();
+          checked.add(l);
+          applyChecked();
+        }
+      });
+      row.addEventListener('click', (e) => {
+        if (e.button === 0 && e.shiftKey) {
+          e.preventDefault();
+          toggleLabelRange(sh.slice(0, MAXROWS), checked, lastClicked, i);
+          lastClicked = i;
+          draw();
+        }
+      });
       row.append(cb, l);
       list.append(row);
-    }
+    });
     info.textContent = infoText(sh.length);
   };
+  sf.onchange = () => { S.selectedFirst = sf.checked; send({ type: 'selectedFirst', on: sf.checked }); draw(); };
   const act = (name: string, fn: (l: string) => void): HTMLButtonElement => {
     const b = el('button', undefined, name);
     b.onclick = () => { for (const l of shown()) fn(l); draw(); };
@@ -102,12 +137,13 @@ export async function openLabelFilter(dim: number, anchorEl: HTMLElement): Promi
     act('Uncheck matches', (l) => checked.delete(l)),
     act('Invert matches', (l) => { if (checked.has(l)) checked.delete(l); else checked.add(l); }),
   );
-  const ok = el('button', undefined, 'Apply');
-  ok.onclick = () => {
+  const applyChecked = (): void => {
     const f = filterFromSelection(all, checked);
     if (f) view.filters.labels[dim] = f; else delete view.filters.labels[dim];
     apply();
   };
+  const ok = el('button', undefined, 'Apply');
+  ok.onclick = applyChecked;
   const clr = el('button', undefined, 'Clear');
   clr.onclick = () => { delete view.filters.labels[dim]; apply(); };
   const cancel = el('button', undefined, 'Cancel');

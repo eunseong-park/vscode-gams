@@ -134,3 +134,25 @@ export function parseBound(s: string): number | undefined | null {
   const n = Number(t);
   return Number.isFinite(n) ? n : null;
 }
+
+/**
+ * Studio 1.26 "Selected items first" of the label filter (LabelFilterProxyModel): checked labels first,
+ * unchecked after, each group in its original order.
+ */
+export function selectedFirst(labels: readonly string[], checked: ReadonlySet<string>): string[] {
+  return [...labels.filter((l) => checked.has(l)), ...labels.filter((l) => !checked.has(l))];
+}
+
+/**
+ * Shift+click in the label list (Studio QuickSelectListView): every label between the last clicked one (`from`,
+ * else the first) and the clicked one (`to`) gets the inverse of the clicked label's state. Mutates `checked`.
+ */
+export function toggleLabelRange(shown: readonly string[], checked: Set<string>, from: number | undefined, to: number): void {
+  if (to < 0 || to >= shown.length) return;
+  const a = Math.max(0, Math.min(from ?? 0, shown.length - 1));
+  const [lo, hi] = a <= to ? [a, to] : [to, a];
+  const on = !checked.has(shown[to]);
+  for (let i = lo; i <= hi; i++) {
+    if (on) checked.add(shown[i]); else checked.delete(shown[i]);
+  }
+}

@@ -6,6 +6,7 @@ import { NavHistory } from '../nav';
 import { buildQueryParams, QueryParams } from '../query';
 import { NO_SEARCH, SearchOptions } from '../search';
 import { DEFAULT_LAYOUT, LayoutState } from '../layout';
+import { canShowHeatmap, heatAlpha, heatBounds, heatCss, ValueStats } from '../heatmap';
 import {
   DEFAULT_SYM_FORMAT, defaultSymView, effectiveFormat, isSetLike, PersistedState, sanitizeSymView, serializeViews, SymFormat, SymView, visibleValueColumns,
 } from '../symview';
@@ -38,6 +39,10 @@ export const S = {
   search: { ...NO_SEARCH } as SearchOptions,
   /** rows hidden by the Studio display limit */
   truncated: false,
+  /** per symbol index: heatmap bounds per value column, or why they could not be determined */
+  stats: new Map<number, { stats?: ValueStats[]; error?: string }>(),
+  /** label filter option "Selected items first" (remembered per user) */
+  selectedFirst: false,
 };
 
 /** Callbacks into main.ts (avoids import cycles between the view modules). */
@@ -120,4 +125,24 @@ export function persistNow(): void {
     thousands: S.thousands,
   };
   vscodeApi.setState(state);
+}
+
+/** Heatmap bounds of the current symbol (undefined while unknown). */
+export function currentStats(): ValueStats[] | undefined {
+  return S.selected ? S.stats.get(S.selected.index)?.stats : undefined;
+}
+
+/** The heatmap is on and makes sense for the current symbol (Studio: button checked, enabled and allowed). */
+export function heatmapActive(): boolean {
+  const s = S.selected;
+  if (!s || isSetLike(s) || !S.view.heatmap || S.view.mode === 'chart') return false;
+  return canShowHeatmap(currentStats(), S.view.heatmapUseFilter);
+}
+
+/** Heatmap background of value slot `slot` holding `v` (undefined: not colored). Call only when `heatmapActive()`. */
+export function heatOf(slot: number, v: number | string | null | undefined): string | undefined {
+  const st = currentStats()?.[slot];
+  if (!st) return undefined;
+  const a = heatAlpha(v, st, heatBounds(st, S.view.filters.values[slot], S.view.heatmapUseFilter));
+  return a === undefined ? undefined : heatCss(a);
 }

@@ -9,20 +9,21 @@ import { domainTargets } from '../nav';
 import type { ToWebview } from '../protocol';
 import type { GdxSymbolInfo } from '../model';
 import { detectGdxDiff } from '../../gdxCompare/model';
-import { canChart, canTable, defaultSymView, hasAttributes, resetSymView, sanitizeState, ViewMode } from '../symview';
+import { canChart, canTable, defaultSymView, hasAttributes, isSetLike, recordCountText, resetSymView, sanitizeState, ViewMode } from '../symview';
 import { disposeChart, mountChart, renderChartBar } from './chartView';
 import { el } from './dom';
 import { closePopup, labelsCache, openLabelFilter, openValueFilter } from './filters';
 import { onBrowsed, onExportDefaults, openExportDialog, setHeaderRowDefault } from './exportDialog';
 import { InfoLine } from './infoLine';
 import { list, listCopyRange, mountList, resetList, refreshListColumns, displayRows } from './listView';
+import type { HeatColors } from '../protocol';
 import { closeMenu, openMenu } from './menus';
-import { rejectRpc, errText, resolveRpc, rpc, send, vscodeApi } from './rpc';
-import { cancelSearch, SearchBar, searchNext } from './searchBar';
+import { rejectRpc, errText, isLimitError, resolveRpc, rpc, send, vscodeApi } from './rpc';
+import { cancelSearch, endSearch, SearchBar, searchNext } from './searchBar';
 import { SplitLayout } from './splitter';
 import { hooks, persistNow, S, setNotice, valueCols, viewFor, queryParams } from './state';
 import { SymbolPanel } from './symbolPanel';
-import { mountTable, renderPivotBar, resetTable, table, tableCopy } from './tableView';
+import { mountTable, renderPivotBar, resetTable, table, tableCopy, tableParams } from './tableView';
 import { Toolbar } from './toolbar';
 import type { DefaultsResult } from '../protocol';
 
@@ -110,10 +111,17 @@ function renderNotices(): void {
   }
 }
 
+/** Records shown in the current view (after filters and the display limit), undefined while unknown. */
+function visibleRecords(): number | undefined {
+  if (S.view.mode === 'table') return table.records;
+  if (S.view.mode === 'list') return displayRows();
+  return undefined;
+}
+
 hooks.chrome = () => {
   const s = S.selected;
   headerGroup.hidden = S.layout.headerHidden;
-  infoLine.update();
+  infoLine.update(s ? recordCountText(visibleRecords(), s.records, S.view.squeezeDefaults && hasAttributes(s)) : undefined);
   infoLine.el.hidden = !s;
   toolbar.update(split.effectiveOrientation === 'horizontal');
   symbolPanel.title.textContent = S.fileName;
@@ -146,7 +154,8 @@ function renderView(): void {
   optBar.className = mode === 'table' ? 'optbar pivotbar' : 'optbar';
   if (mode === 'table') { mountTable(viewBody); renderPivotBar(optBar); resetTable(); }
   else if (mode === 'chart') { if (!S.loadError) { renderChartBar(optBar); mountChart(viewBody); } }
-  else { mountList(viewBody); resetList(); void ensureDefaults(); }
+  else { mountList(viewBody); resetList(); }
+  void ensureStats();
   hooks.chrome();
 }
 hooks.rebuild = renderView;
@@ -161,18 +170,49 @@ hooks.limitHit = (msg) => {
   setTimeout(renderView, 0);
 };
 
-/** "Squeeze Defaults" needs to know which value columns hold only defaults (server-side scan). */
-async function ensureDefaults(): Promise<void> {
+/** Symbols up to this many records get their heatmap bounds on selection (the button state is then exact). */
+const EAGER_STATS_RECORDS = 200_000;
+const statsInFlight = new Set<number>();
+
+/**
+ * One server-side scan per symbol (`gams/gdxDefaults`) gives what "Squeeze Defaults" (value columns holding only
+ * defaults) and the heatmap (min / max / all-equal per value column) need.
+ */
+async function ensureStats(): Promise<void> {
   const s = S.selected;
-  if (!s || !S.view.squeezeDefaults || !hasAttributes(s) || S.allDefault.has(s.index)) return;
+  if (!s || isSetLike(s) || statsInFlight.has(s.index)) return;
+  const needDefaults = S.view.squeezeDefaults && hasAttributes(s) && !S.allDefault.has(s.index);
+  const needStats = !S.stats.has(s.index) && (S.view.heatmap || s.records <= EAGER_STATS_RECORDS);
+  if (!needDefaults && !needStats) return;
+  statsInFlight.add(s.index);
   try {
     const r = await rpc<DefaultsResult>('defaults', { symbolIndex: s.index });
     S.allDefault.set(s.index, r.allDefault.length === 5 ? r.allDefault : null);
+    S.stats.set(s.index, r.stats ? { stats: r.stats } : { error: 'not supported by the language server' });
   } catch (e) {
+    const raw = errText(e);
+    const msg = raw.replace(/^\[limit\]\s*/, '');
     S.allDefault.set(s.index, null);
-    setNotice('defaults', `Squeeze Defaults unavailable: ${errText(e).replace(/^\[limit\]\s*/, '')}`);
+    S.stats.set(s.index, { error: isLimitError(raw) ? 'too many records' : 'the values could not be read' });
+    if (needDefaults) setNotice('defaults', `Squeeze Defaults unavailable: ${msg}`);
+    if (S.view.heatmap) setNotice('heatmap', `Heatmap unavailable: ${msg}`);
+  } finally {
+    statsInFlight.delete(s.index);
   }
-  if (S.selected === s && S.view.mode === 'list' && list.grid) { refreshListColumns(); list.grid.refresh(); }
+  if (S.selected !== s) return;
+  if (S.view.mode === 'list' && list.grid) { refreshListColumns(); list.grid.refresh(); }
+  else if (S.view.mode === 'table' && table.grid) {
+    if (needDefaults) { renderPivotBar(optBar); resetTable(); } else { renderPivotBar(optBar); table.grid.refresh(); }
+  }
+  hooks.chrome();
+}
+
+/** Heatmap on / off or "Use Filter" changed: recolor the grid (and fetch the bounds if needed). */
+function heatmapChanged(): void {
+  hooks.persist();
+  void ensureStats();
+  if (S.view.mode === 'list') list.grid?.refresh();
+  else if (S.view.mode === 'table') { renderPivotBar(optBar); table.grid?.refresh(); }
   hooks.chrome();
 }
 
@@ -185,6 +225,7 @@ function selectSymbol(s: GdxSymbolInfo, record = false): void {
   if (record) S.history.push(s.name);
   setNotice('limit', '');
   setNotice('defaults', '');
+  setNotice('heatmap', '');
   setNotice('chart', '');
   S.loadError = '';
   hooks.persist();
@@ -302,9 +343,14 @@ toolbar = new Toolbar({
   },
   attrsChanged: () => {
     hooks.persist();
-    if (S.view.mode === 'list') { void ensureDefaults(); refreshListColumns(); list.grid?.refresh(); }
+    void ensureStats();
+    if (S.view.mode === 'list') { refreshListColumns(); list.grid?.refresh(); }
+    // the table view shows the checked attributes as rows / columns of the attribute dimension
+    else if (S.view.mode === 'table' && S.selected && hasAttributes(S.selected)) { renderPivotBar(optBar); resetTable(); }
     hooks.chrome();
   },
+  toggleHeatmap: () => { S.view.heatmap = !S.view.heatmap; heatmapChanged(); },
+  toggleHeatmapFilter: () => { S.view.heatmapUseFilter = !S.view.heatmapUseFilter; heatmapChanged(); },
   prefsChanged: () => {
     hooks.persist();
     if (S.selected) send({ type: 'prefs', prefs: { thousands: S.thousands, fmt: { ...S.view.fmt } } });
@@ -330,6 +376,7 @@ toolbar = new Toolbar({
       type: 'exportCsv', view: S.view.mode === 'table' ? 'table' : 'list',
       symbol: { index: s.index, name: s.name, dim: s.dim, kind: s.kind, domain: s.domain },
       query: queryParams(S.view.mode !== 'table'), valueCols: valueCols(), pivot: S.view.mode === 'table' ? S.view.pivot : undefined,
+      attrs: S.view.mode === 'table' ? tableParams().attrs : undefined,
     });
   },
   exportExcel: () => openExportDialog(),
@@ -374,16 +421,26 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     goToRow();
   } else if (e.key === 'Escape' && !inField) {
-    cancelSearch();
+    endSearch();
   }
 });
 
 // ---- messages ----
+/** Heatmap tones from the settings; unset tones fall back to the theme's chart colors (style.ts). */
+function applyHeatColors(c: HeatColors | undefined): void {
+  const root = document.documentElement.style;
+  for (const k of ['low', 'high'] as const) {
+    const v = c?.[k];
+    if (v) root.setProperty(`--heat-${k}`, v); else root.removeProperty(`--heat-${k}`);
+  }
+}
+
 function applySymbols(symbols: GdxSymbolInfo[]): void {
   S.loadError = '';
   S.symbols = symbols;
   labelsCache.clear();
   S.allDefault.clear();
+  S.stats.clear();
   S.history.prune((n) => symbols.some((s) => s.name === n));
   if (reloading) setNotice('reloaded', 'GDX file has been modified and was reloaded.');
   reloading = false;
@@ -408,7 +465,12 @@ window.addEventListener('message', (ev: MessageEvent<ToWebview>) => {
         if (freshWebview) S.thousands = m.prefs.thousands;
       }
       setHeaderRowDefault(m.exportHeaderRow === true);
+      S.selectedFirst = m.selectedFirst === true;
+      applyHeatColors(m.heatColors);
       hooks.chrome();
+      break;
+    case 'heatColors':
+      applyHeatColors(m.colors);
       break;
     case 'reload':
       reloading = true;

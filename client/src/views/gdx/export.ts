@@ -5,6 +5,7 @@ import * as vscode from 'vscode';
 import { LineWriter } from './lineWriter';
 import { csvLine, safeLabel, listHeader, listRow, ListExportSpec, tableHeaderRows, rawText } from './csv';
 import { VALUE_COLUMNS } from './model';
+import { hasAttrDim } from './pivot';
 import type { ExportRequest, RecordsResult, TableResult } from './protocol';
 
 type Request = <T>(method: string, params: unknown) => Promise<T>;
@@ -69,10 +70,15 @@ async function writeList(w: LineWriter, req: ExportRequest, gdxPath: string, req
 
 async function writeTable(w: LineWriter, req: ExportRequest, gdxPath: string, request: Request): Promise<void> {
   const p = req.pivot!;
-  const base = { path: gdxPath, symbolIndex: req.symbol.index, rowDims: p.rowDims, colDims: p.colDims, valueField: p.valueField, ...req.query };
+  const dim = req.symbol.dim;
+  const withAttr = (req.symbol.kind === 'Variable' || req.symbol.kind === 'Equation') && hasAttrDim(p, dim);
+  const base = {
+    path: gdxPath, symbolIndex: req.symbol.index, rowDims: p.rowDims, colDims: p.colDims, valueField: p.valueField,
+    ...(withAttr && req.attrs ? { attrs: req.attrs } : {}), ...req.query,
+  };
   delete (base as { sort?: unknown }).sort;
   const first = await request<TableResult>('gams/gdxTable', { ...base, rowOffset: 0, rowLimit: 0, colOffset: 0, colLimit: 1_000_000 });
-  const rowNames = p.rowDims.map((d) => req.symbol.domain[d] ?? '*');
+  const rowNames = p.rowDims.map((d) => (withAttr && d === dim ? 'Attribute' : req.symbol.domain[d] ?? '*'));
   for (const h of tableHeaderRows(rowNames, p.colDims.length, first.colHeaders)) await w.write(csvLine(h));
   for (let off = 0; off < first.rowCount; off += TABLE_ROWS) {
     const r = await request<TableResult>('gams/gdxTable', { ...base, rowOffset: off, rowLimit: TABLE_ROWS, colOffset: 0, colLimit: first.colCount });

@@ -6,6 +6,7 @@ import * as path from 'path';
 import { DEFAULT_SUBSTITUTIONS, ConnectOptions, ConnectSymbol, generateConnectYaml } from './connect';
 import type { ExcelExportRequest, ExcelExportSymbol } from './protocol';
 import { buildQueryParams } from './query';
+import { withAttrDim, type PivotState } from './pivot';
 import { isSetLike } from './symview';
 import type { XlsxSymbolSpec } from './exportXlsx';
 
@@ -62,17 +63,30 @@ export function exportSlots(attrs: readonly boolean[], hidden: boolean): number[
   return [0, 1, 2, 3, 4].filter((i) => attrs[i]);
 }
 
+/**
+ * The table layout of an exported symbol, or undefined for the list layout. Variables / equations always carry the
+ * attribute pseudo-dimension (a pivot saved without it gets it as the last column dimension).
+ */
+export function exportPivot(s: Pick<ExcelExportSymbol, 'view' | 'pivot' | 'dim' | 'kind'>): PivotState | undefined {
+  if (s.view !== 'table' || !s.pivot || s.dim < 1) return undefined;
+  return s.kind === 'Variable' || s.kind === 'Equation' ? withAttrDim(s.pivot, s.dim) : s.pivot;
+}
+
 export function connectSymbols(r: ExcelExportRequest): ConnectSymbol[] {
-  return splitExportSymbols(r).symbols.map((s: ExcelExportSymbol): ConnectSymbol => ({
-    name: s.name,
-    aliasOf: s.kind === 'Alias' ? s.aliasOf : undefined,
-    dim: s.dim,
-    kind: s.kind,
-    labelFilters: r.applyFilters ? s.labelFilters : undefined,
-    valueFilters: r.applyFilters ? s.valueFilters : undefined,
-    attrs: s.attrs,
-    tableColDims: s.view === 'table' && s.pivot && s.dim > 1 ? s.pivot.colDims.length : undefined,
-  }));
+  return splitExportSymbols(r).symbols.map((s: ExcelExportSymbol): ConnectSymbol => {
+    const p = exportPivot(s);
+    return {
+      name: s.name,
+      aliasOf: s.kind === 'Alias' ? s.aliasOf : undefined,
+      dim: s.dim,
+      kind: s.kind,
+      labelFilters: r.applyFilters ? s.labelFilters : undefined,
+      valueFilters: r.applyFilters ? s.valueFilters : undefined,
+      attrs: s.attrs,
+      tableColDims: p?.colDims.length,
+      tableOrder: p ? [...p.rowDims, ...p.colDims] : undefined,
+    };
+  });
 }
 
 export function buildConnectYaml(r: ExcelExportRequest, gdxPath: string, excelFile: string): string {
@@ -91,8 +105,8 @@ export function xlsxSpecs(r: ExcelExportRequest): XlsxSymbolSpec[] {
     kind: s.kind,
     domain: s.domain,
     headerRow: r.headerRow === true,
-    view: s.view === 'table' && s.pivot && s.dim > 1 ? 'table' : 'list',
-    pivot: s.pivot,
+    view: exportPivot(s) ? 'table' : 'list',
+    pivot: exportPivot(s) ?? s.pivot,
     slots: s.kind === 'Variable' || s.kind === 'Equation' ? exportSlots(s.attrs, r.hiddenAttributes) : [0],
     query: r.applyFilters ? buildQueryParams(s.dim, undefined, { labels: s.labelFilters, values: s.valueFilters }, isSetLike(s)) : {},
   }));

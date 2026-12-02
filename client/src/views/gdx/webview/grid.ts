@@ -33,6 +33,8 @@ export interface GridRow {
   special?: readonly boolean[];
   /** extra CSS classes per cell (e.g. compare highlighting) */
   cls?: readonly (string | undefined)[];
+  /** heatmap background per cell (a CSS color) */
+  heat?: readonly (string | undefined)[];
 }
 
 export interface GridSource {
@@ -190,10 +192,13 @@ export function createGrid(container: HTMLElement, initial: GridSource, opts: Gr
         let cls = cols[c].align === 'right' ? 'num' : '';
         if (data?.special?.[c]) cls += ' special';
         if (data?.cls?.[c]) cls += ` ${data.cls[c]}`;
+        const heat = data?.heat?.[c];
+        if (heat) cls += ' heat';
         if (selection.contains(r, c)) cls += ' selcell';
         if (selection.active && selection.active.r === r && selection.active.c === c) cls += ' activecell';
         if (data && opts.isMatch?.(r, c, text)) cls += matchAt && matchAt.r === r && matchAt.c === c ? ' match cur' : ' match';
         const d = el('div', cls.trim() || undefined, text);
+        if (heat) d.style.setProperty('--heat', heat);
         if (text) d.title = text;
         d.dataset.r = String(r);
         d.dataset.c = String(c);
@@ -291,8 +296,8 @@ export function createGrid(container: HTMLElement, initial: GridSource, opts: Gr
       case 'ArrowLeft': selection.move(0, -1, e.shiftKey); break;
       case 'PageDown': selection.move(page, 0, e.shiftKey); break;
       case 'PageUp': selection.move(-page, 0, e.shiftKey); break;
-      case 'Home': mod ? selection.set(0, 0, e.shiftKey) : selection.set(selection.active?.r ?? 0, 0, e.shiftKey); break;
-      case 'End': mod ? selection.set(source.rowCount - 1, cols.length - 1, e.shiftKey) : selection.set(selection.active?.r ?? 0, cols.length - 1, e.shiftKey); break;
+      case 'Home': mod ? selection.corner(false, e.shiftKey) : selection.set(selection.active?.r ?? 0, 0, e.shiftKey); break;
+      case 'End': mod ? selection.corner(true, e.shiftKey) : selection.set(selection.active?.r ?? 0, cols.length - 1, e.shiftKey); break;
       case 'a': case 'A':
         if (mod) selection.selectAll(); else handled = false;
         break;
