@@ -111,6 +111,8 @@ export class GamsDebugSession {
   private mapDone = false;
   private configured = false;
   private terminated = false;
+  /** Stop was requested: the killed GAMS resets the socket (ECONNRESET on Windows), not worth a message */
+  private stopping = false;
   private stopOnEntry = false;
   private pauseRequested = false;
   private entryPending = false;
@@ -275,11 +277,14 @@ export class GamsDebugSession {
     const extra: string[] = [];
     if (!a.noDebug) {
       this.server = new ComServer(this.workDir, this.stopOnEntry ? ComFeature.StepDebug : ComFeature.RunDebug, {
-        log: (m) => this.output(m + '\n', 'console'),
+        log: (m) => {
+          if (!(this.stopping && m.startsWith('GAMScom-Server: socket error'))) this.output(m + '\n', 'console');
+        },
         traffic: this.hooks.traffic,
         linesMap: (f, l, c) => {
           const k = fileKey(f);
-          if (!this.displayPath.has(k)) this.displayPath.set(k, f);
+          // the protocol parser uses '/' (Studio fromNativeSeparators); show native paths (C:\... on Windows)
+          if (!this.displayPath.has(k)) this.displayPath.set(k, path.normalize(f));
           this.cld.addLinesMap(f, l, c);
         },
         linesMapDone: (includes) => {
@@ -465,7 +470,8 @@ export class GamsDebugSession {
   private setBreakpoints(file: string | undefined, lines: number[]): Breakpoint[] {
     if (!file) return lines.map((line) => ({ verified: false, line, message: 'No source path' }));
     const k = fileKey(file);
-    if (!this.displayPath.has(k)) this.displayPath.set(k, file);
+    // VS Code's form of the path wins (drive letter case, separators): it is the one its editors use
+    this.displayPath.set(k, file);
     const before = new Set(this.cld.bpContinuousLines());
     for (const b of this.bps.get(k) ?? []) this.cld.delBreakpoint(file, b.line);
     const old = this.bps.get(k) ?? [];
@@ -607,6 +613,7 @@ export class GamsDebugSession {
    * paused at a breakpoint ignores SIGINT, so the graceful stop used for normal runs would only delay the end.
    */
   terminate(): void {
+    this.stopping = true;
     if (this.proc?.running) this.proc.kill();
     else this.finish(undefined);
   }
