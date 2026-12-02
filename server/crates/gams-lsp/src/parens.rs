@@ -374,6 +374,18 @@ mod tests {
     }
 
     #[test]
+    fn bracket_depths_after_alias_without_blank() {
+        // Studio drops the rest of `alias(i,ip), (j,jp);` (no blank after `alias`); its brackets are code
+        let d = depths("set i, ip, j, jp;\nalias(i,ip), (j,jp);\n");
+        assert!(d.iter().all(|b| b.3), "{d:?}");
+        assert_eq!(d.iter().map(|b| (b.0, b.1)).collect::<Vec<_>>(), [(1, 5), (1, 10), (1, 13), (1, 18)]);
+        // the same after a declaration without `;`
+        let d = depths("set i, ip, j, jp\nalias(i,ip), (j,jp);\n");
+        assert!(d.iter().all(|b| b.3), "{d:?}");
+        assert_eq!(d.len(), 4, "{d:?}");
+    }
+
+    #[test]
     fn bracket_depths_macro_continuation() {
         let t = "$macro f(x) (sqr(x) + \\\n    (x+1))\ny = f(2);\n";
         let d = depths(t);

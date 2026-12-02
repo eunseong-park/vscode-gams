@@ -550,9 +550,10 @@ fn highlight_impl(prev: &LineState, text: &[u16], mut scan: Option<&mut ScanMap>
                 // `abort`/`execute`/`executeTool` (e.g. `abort$(a>1 and`, `execute$(x) 'ls');`). It
                 // only shows a mismatch near the cursor, but our bracket nesting colors are always
                 // visible, so list the brackets of that rest as code (the syntax kinds stay Studio's).
+                // Same for the rest after a declaration keyword with no blank, e.g. `alias(i,ip), (j,jp);`.
                 if matches!(
                     skind,
-                    K::Abort | K::AbortKey | K::Execute | K::ExecuteKey | K::ExecuteTool | K::ExecuteToolKey | K::AssignmentValue | K::AssignmentLabel
+                    K::Declaration | K::Abort | K::AbortKey | K::Execute | K::ExecuteKey | K::ExecuteTool | K::ExecuteToolKey | K::AssignmentValue | K::AssignmentLabel
                 ) {
                     scan_dropped_parentheses(&line, index, &st.eol, &mut nesting);
                 }
