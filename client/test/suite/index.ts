@@ -5,6 +5,8 @@ import Mocha from 'mocha';
 
 export function run(): Promise<void> {
   const mocha = new Mocha({ ui: 'tdd', color: true });
+  // GAMS_TEST_GREP=<regex> runs only the matching tests (e.g. suites that need no GAMS run)
+  if (process.env.GAMS_TEST_GREP) mocha.grep(new RegExp(process.env.GAMS_TEST_GREP));
   for (const f of fs.readdirSync(__dirname).filter((n) => n.endsWith('.test.js'))) {
     mocha.addFile(path.resolve(__dirname, f));
   }

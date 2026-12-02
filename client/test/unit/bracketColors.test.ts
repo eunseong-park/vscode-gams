@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as assert from 'assert';
-import { batchVisibleLines, colorIndex, covered, groupByType, INVALID_INDEX, THEME_COLOR_IDS } from '../../src/edit/bracketColorsCore';
+import { batchVisibleLines, colorIndex, colorPool, covered, groupByType, INVALID_INDEX, isTransparent, parseJsonc, THEME_COLOR_IDS } from '../../src/edit/bracketColorsCore';
 
 const r = (l: number, c: number) => ({ start: { line: l, character: c }, end: { line: l, character: c + 1 } });
 
@@ -18,6 +18,31 @@ describe('bracket colors core', () => {
     assert.strictEqual(colorIndex(0, false), INVALID_INDEX);
     assert.strictEqual(colorIndex(9, false), INVALID_INDEX);
     assert.strictEqual(colorIndex(-1, true), 5); // never negative
+  });
+
+  it('cycles only over the given pool of visible colors', () => {
+    // a theme with foreground1..3 only: the 4th to 6th levels reuse colors 1..3 instead of transparent ones
+    assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 6].map((d) => colorIndex(d, true, [0, 1, 2])), [0, 1, 2, 0, 1, 2, 0]);
+    assert.deepStrictEqual([0, 1, 2, 3].map((d) => colorIndex(d, true, [0, 2, 4])), [0, 2, 4, 0]);
+    assert.strictEqual(colorIndex(4, true, []), 1); // empty pool falls back to the default three
+    assert.strictEqual(colorIndex(4, false, [0, 1, 2]), INVALID_INDEX);
+    const g = groupByType([{ range: r(0, 0), depth: 3, valid: true }], [0, 1, 2]);
+    assert.deepStrictEqual(g[0], [r(0, 0)]);
+    assert.deepStrictEqual(g[3], []);
+  });
+
+  it('derives the pool from the theme colors like VS Code', () => {
+    const id = (n: number) => `editorBracketHighlight.foreground${n}`;
+    assert.deepStrictEqual(colorPool({}), [0, 1, 2]); // VS Code defaults: 4..6 transparent
+    assert.deepStrictEqual(colorPool({ [id(4)]: '#ff0000', [id(5)]: '#00ff00', [id(6)]: '#0000ff' }), [0, 1, 2, 3, 4, 5]);
+    assert.deepStrictEqual(colorPool({ [id(2)]: '#00000000', [id(4)]: '#abc' }), [0, 2, 3]);
+    assert.deepStrictEqual(colorPool({ [id(1)]: '#0000', [id(2)]: 'transparent', [id(3)]: '#ffffff00' }), [0, 1, 2]); // none left
+    assert.ok(isTransparent('#FFD70000') && isTransparent('#1230') && !isTransparent('#FFD700') && !isTransparent('#FFD700ff'));
+  });
+
+  it('parses theme files with comments and trailing commas', () => {
+    const j = parseJsonc('{\n // c\n "a": "x // not a comment", /* b */ "u": "http://x",\n "c": [1, 2,],\n}') as Record<string, unknown>;
+    assert.deepStrictEqual(j, { a: 'x // not a comment', u: 'http://x', c: [1, 2] });
   });
 
   it('groups the ranges by decoration type', () => {

@@ -75,6 +75,14 @@ suite('Bracket nesting colors', () => {
     assert.strictEqual(at(d, 8, colOf(8, ']')), 6);
   });
 
+  test('deep nesting cycles over the theme\'s visible colors only (default themes: foreground1..3)', async () => {
+    const ed = await openText('x = ((((((((a))))))));\n');
+    const d = await ready(ed);
+    // levels 4..6 would be transparent (invisible) with foreground4..6 of the default themes
+    assert.deepStrictEqual([4, 5, 6, 7, 8, 9, 10, 11].map((c) => at(d, 0, c)), [0, 1, 2, 0, 1, 2, 0, 1]);
+    assert.deepStrictEqual([3, 4, 5].map((i) => d.types[i].length), [0, 0, 0]);
+  });
+
   test('editing re-decorates; turning the setting off removes the decorations', async () => {
     const ed = await openText('x = (a);\n');
     await ready(ed);

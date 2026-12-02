@@ -59,7 +59,8 @@ async function main(): Promise<void> {
         '--user-data-dir', path.join(root, 'user-data'),
         '--extensions-dir', path.join(root, 'extensions'),
       ],
-      extensionTestsEnv: { GAMS_EXT_TEST: '1', GAMS_TEST_WORKSPACE: workspace, GAMS_TEST_SERVER: serverPath, GAMS_TEST_SYSDIR: SYSDIR },
+      extensionTestsEnv: { GAMS_EXT_TEST: '1', GAMS_TEST_WORKSPACE: workspace, GAMS_TEST_SERVER: serverPath, GAMS_TEST_SYSDIR: SYSDIR,
+        ...(process.env.GAMS_TEST_GREP ? { GAMS_TEST_GREP: process.env.GAMS_TEST_GREP } : {}) },
     });
   } finally {
     if (!process.env.GAMS_KEEP_TMP) fs.rmSync(root, { recursive: true, force: true });

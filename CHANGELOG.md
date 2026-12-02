@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- Bracket nesting colors: brackets at the 4th to 6th nesting level were invisible with most themes. The colors cycled over all six `editorBracketHighlight.foreground1..6`, but most themes (all built-in ones included) define only the first three and leave 4 to 6 transparent. Like VS Code's own colorizer, the cycle now only uses the colors the active theme (plus `workbench.colorCustomizations`) makes visible.
+
 ## [0.3.2] - 2026-11-07 - Pre-release
 
 ### Fixed

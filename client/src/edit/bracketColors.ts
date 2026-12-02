@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as vscode from 'vscode';
 import type { LanguageClient } from 'vscode-languageclient/node';
-import { batchVisibleLines, BracketDepth, covered, groupByType, LineSpan, RangeJson, THEME_COLOR_IDS } from './bracketColorsCore';
+import { batchVisibleLines, BracketDepth, covered, DEFAULT_POOL, groupByType, LineSpan, RangeJson, THEME_COLOR_IDS } from './bracketColorsCore';
+import { activeColorPool } from './bracketThemeColors';
 import { VersionedDebounce } from './parenthesesCore';
 import { isGamsSource } from '../languages';
 
@@ -29,6 +30,8 @@ export function registerBracketColors(getClient: () => LanguageClient | undefine
   // per editor: last decorated state (for the test command and to skip scrolls inside the loaded margin)
   const state = new Map<vscode.TextEditor, { version: number; spans: LineSpan[]; ranges: vscode.Range[][] }>();
   let retries = 0;
+  // the theme's visible bracket colors (foreground4..6 are transparent in most themes)
+  let pool: readonly number[] = DEFAULT_POOL;
 
   const debounceOf = (editor: vscode.TextEditor): VersionedDebounce => {
     let d = debounces.get(editor);
@@ -82,7 +85,7 @@ export function registerBracketColors(getClient: () => LanguageClient | undefine
           return;
         }
         retries = 0;
-        const groups = groupByType(res).map((g) => g.map(toRange));
+        const groups = groupByType(res, pool).map((g) => g.map(toRange));
         types.forEach((t, i) => editor.setDecorations(t, groups[i]));
         state.set(editor, { version, spans, ranges: groups });
       });
@@ -90,7 +93,17 @@ export function registerBracketColors(getClient: () => LanguageClient | undefine
   };
 
   const updateVisible = (force = false): void => vscode.window.visibleTextEditors.forEach((e) => update(e, force));
+  let poolSeq = 0;
+  const refreshPool = (): void => {
+    const seq = ++poolSeq;
+    void activeColorPool().then((p) => {
+      if (seq !== poolSeq || p.join() === pool.join()) return;
+      pool = p;
+      updateVisible(true);
+    }, () => undefined);
+  };
   updateVisible();
+  refreshPool();
   return vscode.Disposable.from(
     vscode.window.onDidChangeTextEditorVisibleRanges((e) => update(e.textEditor)),
     vscode.window.onDidChangeVisibleTextEditors(() => updateVisible()),
@@ -106,8 +119,10 @@ export function registerBracketColors(getClient: () => LanguageClient | undefine
         state.delete(ed);
       }
     }),
+    vscode.window.onDidChangeActiveColorTheme(() => refreshPool()),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('gams.editor.bracketNestingColors')) updateVisible(true);
+      if (e.affectsConfiguration('workbench.colorCustomizations') || e.affectsConfiguration('workbench.colorTheme')) refreshPool();
     }),
     // hidden: used by the integration tests; ranges as [startLine, startChar, endLine, endChar] per decoration type
     ...(process.env.GAMS_EXT_TEST === '1' ? [
