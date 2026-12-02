@@ -94,3 +94,25 @@ export function validateDiffInputs(o: Pick<GdxDiffOptions, 'input1' | 'input2'>)
   if (!o.input1.trim() || !o.input2.trim()) return 'Please specify two GDX files to be compared.';
   return '';
 }
+
+/** `GdxDiffProcess::symbolsExceedingMaxDim`: summary lines ending in "Dim >= maxdim & different" name symbols missing from the diff file. */
+export function symbolsExceedingMaxDim(stdout: string): string[] {
+  const i = stdout.indexOf('Summary of differences:');
+  if (i < 0) return [];
+  let summary = stdout.slice(i + 'Summary of differences:'.length);
+  const o = summary.indexOf('Output:');
+  if (o >= 0) summary = summary.slice(0, o);
+  const res: string[] = [];
+  for (const line of summary.split('\n')) {
+    const l = line.trim();
+    if (l.endsWith('Dim >= maxdim & different')) res.push(l.split(' ')[0]);
+  }
+  return res;
+}
+
+/** Warning text of GdxDiffDialog::diffDone (up to three names listed). */
+export function exceedingMaxDimMessage(symbols: string[]): string {
+  let list = symbols.slice(0, 3).join(', ');
+  if (symbols.length > 3) list += ` and ${symbols.length - 3} additional symbol${symbols.length > 4 ? 's' : ''}`;
+  return `Differences in ${list} are not contained in the diff file because they would exceed the maximum dimension.`;
+}

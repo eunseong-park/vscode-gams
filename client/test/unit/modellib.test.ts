@@ -53,3 +53,20 @@ describe('glb parser', () => {
     assert.ok(fs.existsSync(g.glbFile));
   });
 });
+
+describe('findSysdirGlbs (Studio 2738f2b5)', () => {
+  it('skips the test library', () => {
+    const fs = require('fs') as typeof import('fs');
+    const os = require('os') as typeof import('os');
+    const path = require('path') as typeof import('path');
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'glb-'));
+    try {
+      for (const [dir, f] of [['gamslib_ml', 'gamslib.glb'], ['testlib_ml', 'testlib.glb']]) {
+        fs.mkdirSync(path.join(d, dir));
+        fs.writeFileSync(path.join(d, dir, f), '');
+      }
+      const { findSysdirGlbs } = require('../../src/modellib/glb') as typeof import('../../src/modellib/glb');
+      assert.deepStrictEqual(findSysdirGlbs(d).map((p) => path.basename(p)), ['gamslib.glb']);
+    } finally { fs.rmSync(d, { recursive: true, force: true }); }
+  });
+});

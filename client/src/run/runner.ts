@@ -5,6 +5,8 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { detectSysdir } from '../sysdir';
 import { notifyRefUpdated, releaseGdx } from '../lsp';
+import { gamsConfigDirs, readConfigParameters } from '../options/gamsConfig';
+import { readGamsVersion } from '../installations';
 import { buildGamsArgs, GamsProcess, paramValue, withReference } from './gamsProcess';
 import { disposeSharedDiagnostics, sharedDiagnostics } from './diagnostics';
 import { DEFAULT_MAX_LINES, LogChunk, LogStore } from './logStore';
@@ -258,7 +260,7 @@ export class Runner implements vscode.Disposable {
     if (!prep) return;
     const { sysdir, main: gmsFile, workDir } = prep;
     // order: Studio defaults, user/project/main-file options, run-with options
-    const { args, refPath, paths } = withReference(buildGamsArgs(gmsFile, [...prep.params, ...extraParams], compile), gmsFile, workDir);
+    const { args, refPath, paths } = withReference(buildGamsArgs(gmsFile, [...prep.params, ...extraParams], compile), gmsFile, workDir, readConfigParameters(gamsConfigDirs(sysdir), readGamsVersion(sysdir)));
     const startedAt = Date.now();
 
     // lst location (analyzeParameters): <curdir/workdir>/<filestem>.lst, overridden by o=/output=

@@ -106,3 +106,18 @@ describe('export LineWriter', () => {
     await ok.close();
   });
 });
+
+describe('GDX diff: symbols exceeding the maximum dimension (Studio 8901d180)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const m = require('../../src/views/gdx/diffArgs') as typeof import('../../src/views/gdx/diffArgs');
+  it('collects names from the summary', () => {
+    const out = 'Summary of differences:\n  a   Data are different\n  big  Dim >= maxdim & different\n  b Dim >= maxdim & different\nOutput: diff.gdx\n';
+    assert.deepStrictEqual(m.symbolsExceedingMaxDim(out), ['big', 'b']);
+    assert.deepStrictEqual(m.symbolsExceedingMaxDim('nothing'), []);
+  });
+  it('lists at most three names', () => {
+    assert.ok(m.exceedingMaxDimMessage(['a', 'b']).startsWith('Differences in a, b are'));
+    assert.ok(m.exceedingMaxDimMessage(['a', 'b', 'c', 'd', 'e']).includes('a, b, c and 2 additional symbols'));
+    assert.ok(m.exceedingMaxDimMessage(['a', 'b', 'c', 'd']).includes('and 1 additional symbol '));
+  });
+});

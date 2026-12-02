@@ -198,11 +198,16 @@ export function analyzePaths(args: readonly string[], gmsFile: string, workDir: 
  * `reference`/`rf` we append `rf="<filestem>.ref"` to every run/compile.
  * Returns the argument list, the absolute path of the .ref GAMS will write and the run's other paths.
  */
-export function withReference(args: string[], gmsFile: string, workDir: string): { args: string[]; refPath: string; paths: RunPaths } {
-  const stem = analyzePaths(args, gmsFile, workDir).stem;
+export function withReference(
+  args: string[], gmsFile: string, workDir: string, configArgs: readonly string[] = [],
+): { args: string[]; refPath: string; paths: RunPaths } {
+  // gamsconfig.yaml parameters are applied by GAMS itself: they are only used to locate output files
+  // (Studio 038c3801) and rank below the command line
+  const stem = analyzePaths([...configArgs, ...args], gmsFile, workDir).stem;
   args = resolveDefaultFileParams(args, stem);
-  if (paramValue(args, 'rf', 'reference') === undefined) args = [...args, `rf="${stem}.ref"`];
-  const paths = analyzePaths(args, gmsFile, workDir);
+  const config = resolveDefaultFileParams([...configArgs], stem);
+  if (paramValue([...config, ...args], 'rf', 'reference') === undefined) args = [...args, `rf="${stem}.ref"`];
+  const paths = analyzePaths([...config, ...args], gmsFile, workDir);
   let refPath = paths.ref ?? cleanPath(paths.dir, stem + '.ref', workDir);
   if (path.extname(refPath) === '') refPath += '.ref';
   return { args, refPath, paths: { ...paths, ref: refPath } };

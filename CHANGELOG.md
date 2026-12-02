@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+- Runs honor the output locations (`curdir`, `workdir`, `filestem`, `output`, `gdx`, `reference`) set in `gamsconfig.yaml` when finding the listing, GDX and reference files, as GAMS Studio 1.26.1 does. The configuration files are read from the GAMS standard locations, and entries limited by `minVersion`/`maxVersion` only apply to matching GAMS versions. Command-line values take precedence.
+- GDX Diff: one warning names the symbols whose differences are missing from the diff file because they would exceed the maximum dimension.
+- Model Library: a missing or broken library file no longer hides the other libraries (their errors are collected in the "GAMS Model Library" output), and the GAMS test library is no longer offered.
+
 ### Fixed
 - Bracket nesting colors: brackets at the 4th to 6th nesting level were invisible with most themes. The colors cycled over all six `editorBracketHighlight.foreground1..6`, but most themes (all built-in ones included) define only the first three and leave 4 to 6 transparent. Like VS Code's own colorizer, the cycle now only uses the colors the active theme (plus `workbench.colorCustomizations`) makes visible.
 

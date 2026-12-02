@@ -116,7 +116,7 @@ export function parseGlbFile(file: string): GlbLibrary {
 
 /** Studio tab-name overrides (modeldialog.cpp). */
 const LIB_LABELS: Record<string, string> = {
-  gamslib: 'Model Library', testlib: 'Test Library', apilib: 'API Library', datalib: 'Data Utilities Library',
+  gamslib: 'Model Library', apilib: 'API Library', datalib: 'Data Utilities Library',
   emplib: 'EMP Library', finlib: 'FIN Library', noalib: 'NOA Library', psoptlib: 'PSO Library',
 };
 
@@ -124,7 +124,7 @@ export function libraryLabel(lib: GlbLibrary): string {
   return LIB_LABELS[path.basename(lib.glbFile, '.glb').toLowerCase()] ?? lib.name;
 }
 
-/** All `*.glb` of `<sysdir>/*_ml/` (non-recursive). */
+/** All `*.glb` of `<sysdir>/*_ml/` (non-recursive); Studio no longer loads the test library (2738f2b5). */
 export function findSysdirGlbs(sysdir: string): string[] {
   const out: string[] = [];
   try {
@@ -132,7 +132,7 @@ export function findSysdirGlbs(sysdir: string): string[] {
       if (!d.endsWith('_ml')) continue;
       const dir = path.join(sysdir, d);
       try {
-        for (const f of fs.readdirSync(dir)) if (f.toLowerCase().endsWith('.glb')) out.push(path.join(dir, f));
+        for (const f of fs.readdirSync(dir)) if (f.toLowerCase().endsWith('.glb') && f.toLowerCase() !== 'testlib.glb') out.push(path.join(dir, f));
       } catch { /* not a dir */ }
     }
   } catch { /* ignore */ }

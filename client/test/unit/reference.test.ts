@@ -47,3 +47,23 @@ describe('windowsCommandLine (Studio setNativeArguments on Windows)', () => {
     assert.strictEqual(cl, '"C:\\My Models\\a b.gms" gdx="C:\\out dir\\x.gdx" --name="two words" o="C:\\x y\\a.lst" "already quoted"');
   });
 });
+
+describe('gamsconfig.yaml output locations (Studio 038c3801)', () => {
+  const gms = path.join('/w', 'mini.gms');
+  it('honours a config reference and curdir without appending rf', () => {
+    const r = withReference(buildGamsArgs(gms, [], false), gms, '/w', ['curdir=out', 'reference=r.ref', 'gdx=x.gdx']);
+    assert.ok(!r.args.some((a) => /^rf=/i.test(a)));
+    assert.strictEqual(r.refPath, path.resolve('/w', 'out', 'r.ref'));
+    assert.strictEqual(r.paths.gdx, path.resolve('/w', 'out', 'x.gdx'));
+  });
+  it('lets the command line override the config', () => {
+    const r = withReference(buildGamsArgs(gms, ['rf=c.ref', 'gdx=c.gdx'], false), gms, '/w', ['reference=r.ref', 'gdx=x.gdx']);
+    assert.strictEqual(r.refPath, path.resolve('/w', 'c.ref'));
+    assert.strictEqual(r.paths.gdx, path.resolve('/w', 'c.gdx'));
+  });
+  it('appends rf next to the config curdir and honours a config filestem', () => {
+    const r = withReference(buildGamsArgs(gms, [], false), gms, '/w', ['cdir=out', 'filestem=abc', 'gdx=default']);
+    assert.strictEqual(r.refPath, path.resolve('/w', 'out', 'abc.ref'));
+    assert.strictEqual(r.paths.gdx, path.resolve('/w', 'out', 'abc.gdx'));
+  });
+});

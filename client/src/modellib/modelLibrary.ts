@@ -8,6 +8,11 @@ import { gamsEnvironment } from '../sysdir';
 import { currentSysdirCheck, reportSysdirProblem } from '../sysdirUi';
 import { findSysdirGlbs, findUserGlbs, gamslibArgs, GlbLibrary, GlbModel, libraryLabel, modelInputFile, parseGlbFile, resolveTargetDir } from './glb';
 
+let modelLibChannel: vscode.OutputChannel | undefined;
+function getModelLibChannel(): vscode.OutputChannel {
+  return (modelLibChannel ??= vscode.window.createOutputChannel('GAMS Model Library'));
+}
+
 function defaultUserLibDir(): string {
   // CommonPaths::userModelLibraryDir: <GAMS documents dir>/modellibs
   return path.join(os.homedir(), 'Documents', 'GAMS', 'modellibs');
@@ -26,8 +31,14 @@ export async function openModelLibrary(): Promise<void> {
   const ur = userDirCfg ? resolveTargetDir(userDirCfg, vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? os.homedir(), os.homedir()) : undefined;
   const userDir = ur && 'dir' in ur ? ur.dir : defaultUserLibDir();
   const libs: GlbLibrary[] = [];
+  const problems: string[] = [];
   for (const f of [...findSysdirGlbs(sysdir), ...findUserGlbs(userDir)]) {
-    try { libs.push(parseGlbFile(f)); } catch (e) { void vscode.window.showWarningMessage((e as Error).message); }
+    try { libs.push(parseGlbFile(f)); } catch (e) { problems.push((e as Error).message); }
+  }
+  // one failing library must not hide the others (Studio d189a14e): report once, keep going
+  if (problems.length) {
+    getModelLibChannel().appendLine(problems.join('\n'));
+    void vscode.window.showWarningMessage('Some model libraries could not be loaded. See the "GAMS Model Library" output for details.');
   }
   if (!libs.length) {
     void vscode.window.showErrorMessage(`No model libraries found in ${sysdir} (GAMS system directory, ${check.source === 'setting' ? 'setting gams.sysdir' : 'auto-detected, set gams.sysdir to change it'}) or in ${userDir}.`, 'Open Settings').then((pick) => {

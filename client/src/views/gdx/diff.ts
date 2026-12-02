@@ -8,7 +8,7 @@ import { detectSysdir, gamsEnvironment } from '../../sysdir';
 import { currentSysdirCheck, reportSysdirProblem } from '../../sysdirUi';
 import {
   DEFAULT_DIFF_FILE, DIFF_FIELDS, DiffField, GdxDiffOptions, defaultDiffOptions, gdxDiffArgs, normalizeDiffOptions,
-  parseDiffOutput, prepopulateDiff, resolveDiffFile, validateDiffInputs,
+  exceedingMaxDimMessage, parseDiffOutput, prepopulateDiff, symbolsExceedingMaxDim, resolveDiffFile, validateDiffInputs,
 } from './diffArgs';
 const GDX_VIEW_TYPE = 'gams.gdxViewer';
 
@@ -123,6 +123,8 @@ export async function runGdxDiff(o: GdxDiffOptions, sysdir: string): Promise<str
     void vscode.window.showErrorMessage(`Unable to create diff file. gdxdiff return code: ${code}. See the GAMS GDX Diff output for details.`);
     return undefined;
   }
+  const exceeding = symbolsExceedingMaxDim(stdout);
+  if (exceeding.length) void vscode.window.showWarningMessage(exceedingMaxDimMessage(exceeding));
   // colored side-by-side view of the result (the raw GDX viewer is one click away); setting gams.gdxDiff.coloredView
   const colored = vscode.workspace.getConfiguration('gams').get<boolean>('gdxDiff.coloredView', true);
   if (colored) await vscode.commands.executeCommand('gams.gdxOpenDiffView', vscode.Uri.file(result));
