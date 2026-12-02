@@ -524,6 +524,9 @@ fn main() {
                         "variable.other.compile-time.gams",
                         r"%[A-Za-z][A-Za-z0-9_]*%",
                     ),
+                    // positional parameter (`$batInclude` argument): all digits, no closing `%`
+                    // (Studio 1.26.1 `SyntaxSimpleWord`)
+                    m("variable.other.compile-time.gams", r"%[0-9]+"),
                 ]),
             )]),
         ),

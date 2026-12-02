@@ -426,6 +426,10 @@
         {
           "name": "variable.other.compile-time.gams",
           "match": "%[A-Za-z][A-Za-z0-9_]*%"
+        },
+        {
+          "name": "variable.other.compile-time.gams",
+          "match": "%[0-9]+"
         }
       ]
     },

@@ -77,7 +77,7 @@ Deviations: file location = raw line tail after the 10th token (Studio: `lastInd
 
 ## gams-syntax
 
-Studio clone: `$STUDIO_SRC` (GAMS-dev/studio, commit a38038c8). Sysdir: `$GAMS_SYSDIR`.
+Studio clone: `$STUDIO_SRC` (GAMS-dev/studio, commit a38038c8; highlighter updated to ebea8321 = v1.26.1). Sysdir: `$GAMS_SYSDIR`.
 
 | Fact / code | Source |
 |---|---|
@@ -86,12 +86,16 @@ Studio clone: `$STUDIO_SRC` (GAMS-dev/studio, commit a38038c8). Sysdir: `$GAMS_S
 | Standard, Dco (regex `(^\$\|\$\$)\s*(\w+)`, end-DCO ordering, flavor and special-kind maps, `$onEolCom`/`$eolCom` handling), DcoBody, CommentLine, CommentEndline (default `!!`), UniformBlock, SubDCO, Delimiter, Formula (`charClass`, special chars), Quoted, Assign (`=e=` etc. with `eglnxcb`), `hasMatchingSuffix` | `src/syntax/syntaxformats.cpp` |
 | `DictList` (case-insensitive sort, `equalStart`), `findEnd`, Declaration (Table/Model/pre-table flavors), PreDeclaration, Reserved (reserved() minus "abort"; Abort/Execute/ExecuteTool dot handling), Embedded, EmbeddedBody, SubsetKey (`min`/`max`/`us` extendable), AssignmentSystemData, SimpleKeyword (`system.`, `%...%`, CT constants with `cleanChars`); fixed texts `noError`, `executeTool`, `checkErrorLevel`, `emp.info` | `src/syntax/syntaxdeclaration.{h,cpp}`, `syntaxformats.cpp` (`systemEmpData`) |
 | Identifier, IdentifierDim/DimEnd, IdentDescript, IdentAssign, AssignmentLabel, AssignmentValue, TableAssign (column split, `+` continuation, tab = 8), SimpleWord (`%name%`) | `src/syntax/syntaxidentifier.{h,cpp}` |
-| Line loop (`highlightBlock`: validTail/nextKinds/earliest-start wins, emptyLineKinds, post-highlight of `%...%` outside comments), `getCode`, `purgeCode`/single-line kinds, `scanParentheses`, color slot per kind | `src/syntax/syntaxhighlighter.{h,cpp}` |
+| Line loop (`highlightBlock`: validTail/nextKinds/earliest-start wins, emptyLineKinds, post-highlight of `%...%` outside comments), `getCode`, `purgeCode`/single-line kinds, `scanParentheses`, color slot per kind | `src/syntax/syntaxhighlighter.{h,cpp}` (<=1.25); 1.26: `src/syntax/syntaxengine.{h,cpp}` `SyntaxEngine::highlightLine` (9a0f4a1d; line loop unchanged apart from the implicit statement end) |
+| Implicit statement end without `;` (implicit-end kinds; statement keyword set = declaration, declaration4Set/4Var, keySolve, keyOption, keyExecute, keyPut, embedded + 17 statement reserved words; first-word rule after Identifier/IdentifierDimEnd/table kinds; not after a word char or `.`) | `src/syntax/syntaxengine.cpp` `SyntaxEngine::initStatementKeywords`, `startOfNextStatement` (36a77348) |
+| Unquoted description may start with `(` / `[` after the domain (invalid first chars `/;` after IdentifierDimEnd, `/([;` after Identifier) | `src/syntax/syntaxidentifier.cpp` `SyntaxIdentDescript::find` (4a50d54f) |
+| Positional parameters `%1`, `%12` (all digits, no closing `%`) as UserCompileAttrib; TextMate compile-vars rule `%[0-9]+` | `src/syntax/syntaxidentifier.cpp` `SyntaxSimpleWord::find` (85f268b8) |
 | Flavor stored in 9 bits (clamped 0..511) | `src/syntax/blockcode.h` |
 | `NestingData` (impact, maxDepth, parentheses list) | `src/syntax/blockdata.{h,cpp}` |
 | tmLanguage `fileTypes` gms/inc/dmp | `src/file/filetype.cpp` |
 
 Deviations / simplifications (also commented in code):
+- Studio 1.26 runs the highlighter in a worker thread (`syntaxworker.*`) and records keyword docs for every block that was the nearest candidate during the search; the port keeps its synchronous incremental re-highlighting and attaches docs to the winning block only (unchanged).
 - Studio keeps the eol-comment setup in highlighter-global mutable objects (`SharedSyntaxData`); here it is part of `LineState`, so results are deterministic for a top-down pass.
 - The syntax stack is stored by value in `LineState` instead of an index into a global `CodeRelation` list (same semantics, incl. "shift on the root keeps the root as parent").
 - The DCO regex is evaluated once per line (all match positions precomputed) instead of re-running it per candidate; results are identical.

@@ -2081,7 +2081,13 @@ fn ident_descript_find(entry: K, state: &SyntaxState, line: &Line, index: isize)
     if entry != K::Identifier && entry != K::IdentifierDimEnd {
         return Block::none();
     }
-    let invalid_first = [u('/'), u('('), u('['), u(';')];
+    // directly after the identifier `(` and `[` open the domain; after the domain they may start an
+    // unquoted description (Studio 1.26.1, 4a50d54f)
+    let invalid_first: &[u16] = if entry == K::Identifier {
+        &[u('/'), u('('), u('['), u(';')]
+    } else {
+        &[u('/'), u(';')]
+    };
     let mut start = index;
     while line.white(start) {
         start += 1;
@@ -2405,7 +2411,15 @@ fn simple_word_find(state: &SyntaxState, line: &Line, index: isize) -> Block {
     if line.len() <= index + 1 || line.at(index) != u('%') {
         return Block::none();
     }
+    let digit = |c: u16| (u('0')..=u('9')).contains(&c);
     let mut end = index + 1;
+    if digit(line.at(end)) {
+        // unnamed (positional) parameter like `%1` or `%12`: all digits, no closing `%` (Studio 1.26.1, 85f268b8)
+        while end < line.len() && digit(line.at(end)) {
+            end += 1;
+        }
+        return Block::new(K::UserCompileAttrib, state, index, end);
+    }
     if !alpha(line.at(end)) {
         return Block::none();
     }

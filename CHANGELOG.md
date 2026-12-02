@@ -15,6 +15,9 @@
 - Model Library: a missing or broken library file no longer hides the other libraries (their errors are collected in the "GAMS Model Library" output), and the GAMS test library is no longer offered.
 
 ### Fixed
+- Syntax highlighting (from GAMS Studio 1.26.1): a missing `;` at the end of a statement no longer spoils the highlighting of the next statement when it starts with a statement keyword (declarations, `solve`, `option`, `put`, `display`, `loop`, ...), where GAMS allows leaving the `;` out.
+- Syntax highlighting: unquoted descriptions that start with `(` or `[` after a symbol's domain (e.g. `Parameter c(i) (cost in $) / ... /`) are shown as descriptions, and their brackets are no longer colored.
+- Syntax highlighting: positional parameters such as `%1` or `%12` (arguments in `$batInclude` files) are highlighted like `%name%` parameters.
 - Bracket nesting colors: brackets at the 4th to 6th nesting level were invisible with most themes. The colors cycled over all six `editorBracketHighlight.foreground1..6`, but most themes (all built-in ones included) define only the first three and leave 4 to 6 transparent. Like VS Code's own colorizer, the cycle now only uses the colors the active theme (plus `workbench.colorCustomizations`) makes visible.
 
 ## [0.3.2] - 2026-11-07 - Pre-release

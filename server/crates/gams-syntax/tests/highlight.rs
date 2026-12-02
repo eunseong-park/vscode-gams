@@ -515,3 +515,114 @@ fn semantic_tokens_delta_edit() {
     assert_eq!(applied, new);
     assert_eq!(semantic_tokens_edit(&new, &new), (new.len(), 0, &[][..]));
 }
+
+/// Kind (and error flag) of the token that covers the first character of the `nth` occurrence of
+/// `needle` in line `line` (`Standard` if no token covers it). ASCII test texts only.
+fn kind_at_nth(text: &str, line: usize, needle: &str, nth: usize) -> (SyntaxKind, bool) {
+    let lines = split_lines(text);
+    let pos = lines[line]
+        .match_indices(needle)
+        .nth(nth)
+        .unwrap_or_else(|| panic!("{needle:?} not in {:?}", lines[line]))
+        .0 as u32;
+    highlight_document(text)[line]
+        .iter()
+        .rev()
+        .find(|t| t.start <= pos && pos < t.start + t.len)
+        .map_or((K::Standard, false), |t| (t.kind, t.error))
+}
+
+fn kind_at(text: &str, line: usize, needle: &str) -> SyntaxKind {
+    let (kind, error) = kind_at_nth(text, line, needle, 0);
+    assert!(!error, "{needle:?} in {text:?} has an error mark");
+    kind
+}
+
+// Studio 1.26.1 (36a77348): a statement keyword as the next word ends a statement without `;`.
+#[test]
+fn optional_semicolon_before_next_statement() {
+    let cases: &[(&str, usize, &str, SyntaxKind)] = &[
+        ("Set k / x1, x2 /\nScalar cap;", 1, "Scalar", K::Declaration),
+        ("Set k / x1 / Scalar cap;", 0, "Scalar", K::Declaration),
+        ("Scalar cap\nEquation bal;", 1, "Equation", K::Declaration),
+        ("Parameter w 'weight'\nVariable obj;", 1, "Variable", K::Declaration),
+        ("Parameter d(k)\nBinary Variable y;", 1, "Binary", K::DeclarationVariableType),
+        ("Set k(*)\nSingleton Set f(k);", 1, "Singleton", K::DeclarationSetType),
+        ("Model mdl / all /\nsolve mdl using nlp maximizing obj;", 1, "solve", K::Solve),
+        ("Variable obj\ndisplay obj.l;", 1, "display", K::Reserved),
+        ("Scalar cap\n  loop(k, cap = cap + 1);", 1, "loop", K::Reserved),
+        ("Scalar cap / 3 /\noptions decimals = 2;", 1, "options", K::Option),
+        ("Table tt(k,r)\n     c1  c2\nx1   4   5\nSet extra;", 3, "Set", K::Declaration),
+        ("Set k / x1 /\n* a note\nScalar cap;", 2, "Scalar", K::Declaration),
+    ];
+    for (text, line, needle, kind) in cases {
+        assert_eq!(kind_at(text, *line, needle), *kind, "{needle:?} in {text:?}");
+    }
+    // the new statement is highlighted like after a `;`
+    let t = toks("Scalar cap\nEquation bal 'balance';");
+    assert!(has(&t[1], "bal", K::Identifier));
+    assert!(has(&t[1], "'balance'", K::IdentifierDescription));
+}
+
+#[test]
+fn statement_keywords_inside_a_statement_stay_unchanged() {
+    let cases: &[(&str, usize, &str, SyntaxKind)] = &[
+        // unquoted descriptions
+        ("Set k  regions to display later / x1 /;", 0, "display", K::IdentifierDescription),
+        ("Set k  regions to display later / x1 /;", 0, "x1", K::AssignmentLabel),
+        ("Set k 'all solve modes';", 0, "solve", K::IdentifierDescription),
+        // labels that start with a keyword
+        ("Set k / loop1, display3 /;", 0, "display3", K::AssignmentLabel),
+        // a declaration continued in the next line
+        ("Set k / x1 /\n    m / y1 /;", 1, "m", K::Identifier),
+        // a word that only starts with a keyword
+        ("Scalar cap\n  solved;", 1, "solved", K::Identifier),
+    ];
+    for (text, line, needle, kind) in cases {
+        assert_eq!(kind_at(text, *line, needle), *kind, "{needle:?} in {text:?}");
+    }
+    // an unquoted description that starts with a keyword
+    let t = "Equation e  Equation of balance;";
+    assert_eq!(kind_at_nth(t, 0, "Equation", 1), (K::IdentifierDescription, false));
+}
+
+// Studio 1.26.1 (4a50d54f): after the domain, `(` and `[` may start an unquoted description.
+#[test]
+fn unquoted_description_starting_with_bracket_after_domain() {
+    let t = "Parameter c(k) (unit cost) / x1 2 /;";
+    assert_eq!(kind_at(t, 0, "(unit"), K::IdentifierDescription);
+    assert_eq!(kind_at(t, 0, "x1"), K::AssignmentLabel);
+    // the brackets of the description are text, only the domain and the data block are listed
+    let info = &highlight_document_info(t)[0];
+    let chars: String = info.nesting.parentheses.iter().map(|p| p.ch).collect();
+    assert_eq!(chars, "()/\\");
+    assert_eq!(info.nesting.impact, 0);
+
+    assert_eq!(kind_at("Equation e(k)  [flow balance];", 0, "[flow"), K::IdentifierDescription);
+    assert_eq!(kind_at("Variable v(k) (level)\nScalar s;", 1, "Scalar"), K::Declaration);
+    // directly after the name `(` and `[` still open the domain
+    assert_eq!(kind_at("Set m [k] / x1 /;", 0, "k]"), K::IdentifierDim);
+    assert_eq!(kind_at("Set m (k) / x1 /;", 0, "k)"), K::IdentifierDim);
+}
+
+// Studio 1.26.1 (85f268b8): positional parameters `%1`, `%12` like named ones `%name%`.
+#[test]
+fn positional_and_named_parameters() {
+    let cases: &[(&str, &str, SyntaxKind)] = &[
+        ("Set k / %1 /;", "%1", K::UserCompileAttrib),
+        ("Set k / %34 /;", "4", K::UserCompileAttrib),
+        ("Set k / %2% /;", "% /", K::AssignmentLabel),
+        ("$set nm %3", "%3", K::UserCompileAttrib),
+        ("display '%2';", "%2", K::UserCompileAttrib),
+        ("* %1", "%1", K::CommentLine),
+        ("Set k / %lbl% /;", "l%", K::UserCompileAttrib),
+        ("y(%ix%) = 1;", "%ix", K::UserCompileAttrib),
+        ("display '%nm_2%';", "2%", K::UserCompileAttrib),
+        ("$set nm %oth%", "%oth", K::UserCompileAttrib),
+        ("Set k / %lbl /;", "%lbl", K::AssignmentLabel),
+        ("* %lbl%", "%lbl", K::CommentLine),
+    ];
+    for (text, needle, kind) in cases {
+        assert_eq!(kind_at(text, 0, needle), *kind, "{needle:?} in {text:?}");
+    }
+}

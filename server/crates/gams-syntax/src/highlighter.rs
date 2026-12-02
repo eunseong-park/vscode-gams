@@ -3,14 +3,18 @@
 //!
 //! Port of `SyntaxHighlighter::highlightBlock`, `getCode`, `purgeCode` and
 //! `scanParentheses` (Studio `src/syntax/syntaxhighlighter.cpp`), `BlockCode`
-//! (`blockcode.h`) and `NestingData` (`blockdata.{h,cpp}`).
+//! (`blockcode.h`) and `NestingData` (`blockdata.{h,cpp}`). Studio 1.26.1 moved the line loop
+//! to `SyntaxEngine::highlightLine` (`src/syntax/syntaxengine.cpp`, run in a worker thread) without
+//! changing it, and added the implicit statement end (`startOfNextStatement`).
 //!
 //! Studio stores the syntax stack of each line as an index into a global list of
 //! `CodeRelation`s (kind, flavor, flags, parent index). Here the stack is stored by
 //! value in [`LineState`], which also carries the eol-comment configuration (see
 //! `syntax.rs`). Positions are UTF-16 code units, like `QString` and LSP.
 
-use crate::chars::{is_white_u16, scan_dco_matches, u, Line};
+use crate::chars::{is_letter, is_letter_or_number, is_white_u16, lower_string, scan_dco_matches, u, Line};
+use std::collections::HashSet;
+use std::sync::OnceLock;
 use crate::kind::flavor::{FLAVOR_CHARS, MAX_STORED};
 use crate::kind::SyntaxKind as K;
 use crate::semantic::{semantic_token_type, trim_blank, SemToken};
@@ -365,6 +369,94 @@ fn push_doc(docs: &mut Vec<KeywordDoc>, block: &Block, len: isize) {
     }
 }
 
+/// Kinds whose statement ends implicitly when a statement keyword follows
+/// (`SyntaxEngine::mImplicitEndKinds`, Studio 1.26.1, 36a77348).
+fn is_implicit_end_kind(kind: K) -> bool {
+    matches!(
+        kind,
+        K::Identifier
+            | K::IdentifierDimEnd
+            | K::IdentifierDescription
+            | K::IdentifierAssignmentEnd
+            | K::IdentifierTableAssignmentColHead
+            | K::IdentifierTableAssignmentRowHead
+            | K::IdentifierTableAssignmentRow
+    )
+}
+
+/// Lowercase keywords that start a statement (`SyntaxEngine::initStatementKeywords`): the
+/// declarations, `solve`, `option`, `execute`, the `put` keywords, `embeddedCode` and the
+/// reserved words that start a statement (the other reserved words are part of expressions).
+fn statement_keywords() -> &'static HashSet<String> {
+    static SET: OnceLock<HashSet<String>> = OnceLock::new();
+    SET.get_or_init(|| {
+        use crate::generated::syntaxdata as sd;
+        const STATEMENT_RESERVED: [&str; 17] = [
+            "abort", "break", "continue", "display", "executeTool", "execute_load", "execute_loaddc",
+            "execute_loadhandle", "execute_loadpoint", "execute_unload", "execute_unloaddi", "execute_unloadidx",
+            "for", "if", "loop", "repeat", "while",
+        ];
+        [
+            sd::DECLARATION,
+            sd::DECLARATION4_SET,
+            sd::DECLARATION4_VAR,
+            sd::KEY_SOLVE,
+            sd::KEY_OPTION,
+            sd::KEY_EXECUTE,
+            sd::KEY_PUT,
+            sd::EMBEDDED,
+        ]
+        .iter()
+        .flat_map(|list| list.iter().map(|(k, _)| k.to_lowercase()))
+        .chain(STATEMENT_RESERVED.iter().map(|k| k.to_lowercase()))
+        .collect()
+    })
+}
+
+/// `SyntaxEngine::startOfNextStatement`: a statement of `kind` without `;` is implicitly ended by
+/// a statement keyword as the next word. Returns the start of the keyword.
+fn start_of_next_statement(kind: K, text: &[u16], index: isize) -> Option<isize> {
+    if !is_implicit_end_kind(kind) {
+        return None;
+    }
+    let blank = |c: u16| c == u(' ') || c == u('\t');
+    let len = text.len() as isize;
+    let at = |i: isize| text[i as usize];
+    let mut start = index;
+    while start < len && blank(at(start)) {
+        start += 1;
+    }
+    // a keyword only counts as first word of a line after an identifier or its domain, and inside
+    // a table only the first word of a line is checked to keep the row data untouched
+    if index > 0
+        && matches!(
+            kind,
+            K::Identifier
+                | K::IdentifierDimEnd
+                | K::IdentifierTableAssignmentColHead
+                | K::IdentifierTableAssignmentRowHead
+                | K::IdentifierTableAssignmentRow
+        )
+        && !(0..index.min(len)).all(|i| blank(at(i)))
+    {
+        return None;
+    }
+    let word_char = |c: u16| is_letter_or_number(c) || c == u('_');
+    if start >= len || !is_letter(at(start)) {
+        return None;
+    }
+    if start > 0 && (word_char(at(start - 1)) || at(start - 1) == u('.')) {
+        return None;
+    }
+    let mut end = start;
+    while end < len && word_char(at(end)) {
+        end += 1;
+    }
+    statement_keywords()
+        .contains(&lower_string(&text[start as usize..end as usize]))
+        .then_some(start)
+}
+
 /// `SyntaxHighlighter::highlightBlock` for one line given as UTF-16.
 pub fn highlight_line_utf16(prev: &LineState, text: &[u16]) -> LineInfo {
     highlight_impl(prev, text, None)
@@ -401,6 +493,12 @@ fn highlight_impl(prev: &LineState, text: &[u16], mut scan: Option<&mut ScanMap>
     while index < len {
         let top = st.frames.last().cloned().expect("root frame");
         let skind = top.kind;
+        if let Some(next_statement) = start_of_next_statement(skind, text, index) {
+            // statement without semicolon followed by a new statement: proceed like after a semicolon
+            st.apply(Shift::Reset, &Block::none());
+            index = next_statement;
+            continue;
+        }
         if !is_registered(skind) {
             break; // Studio: "no Syntax for ..." and return
         }
