@@ -47,17 +47,41 @@ interface LinkCache {
  * Storage is chunked and bounded (LogStore, `gams.log.maxLines`); links are built per chunk once and only for
  * lines added since the last request, so the work per refresh does not grow with the length of the run.
  */
+function isLogUri(uri: vscode.Uri): boolean {
+  return uri.scheme === LOG_SCHEME && uri.path === LOG_URI.path;
+}
+
+function logEditors(): vscode.TextEditor[] {
+  return vscode.window.visibleTextEditors.filter((e) => isLogUri(e.document.uri));
+}
+
+/** Scroll to the end of the log; `moveCursor` also puts the cursor there (start of a run, as in Studio). */
+function revealEnd(e: vscode.TextEditor, moveCursor: boolean): void {
+  try {
+    const last = e.document.lineAt(e.document.lineCount - 1).range.end;
+    if (moveCursor) e.selection = new vscode.Selection(last, last);
+    e.revealRange(new vscode.Range(last, last), vscode.TextEditorRevealType.Default);
+  } catch {
+    // the editor was closed meanwhile: scrolling must never break a run
+  }
+}
+
 export class LogDocument implements vscode.TextDocumentContentProvider, vscode.DocumentLinkProvider {
   private readonly changed = new vscode.EventEmitter<vscode.Uri>();
   readonly onDidChange = this.changed.event;
   readonly store = new LogStore();
   private readonly linkCache = new WeakMap<LogChunk, LinkCache>();
   private timer?: NodeJS.Timeout;
+  /** A new run started: the next update jumps every log editor to the end (Studio `TextView::jumpToEnd`). */
+  private jumpToEnd = false;
+  /** Per log editor: follows the output (Studio `mStayAtTail`), and the last visible line reported for it. */
+  private readonly follow = new WeakMap<vscode.TextEditor, { on: boolean; lastEnd: number }>();
 
   /** Start a new log; `spillPath`: where the complete log is written when it exceeds `gams.log.maxLines`. */
   clear(spillPath?: string): void {
     const max = vscode.workspace.getConfiguration('gams').get<number>('log.maxLines', DEFAULT_MAX_LINES);
     this.store.reset(spillPath, max > 0 ? Math.max(100, Math.floor(max)) : 0);
+    this.jumpToEnd = true;
     this.flush();
   }
 
@@ -73,6 +97,38 @@ export class LogDocument implements vscode.TextDocumentContentProvider, vscode.D
     this.timer = undefined;
     this.store.syncSpill();
     this.changed.fire(LOG_URI);
+  }
+
+  /** The log document got the new text: scroll the following editors to the end. */
+  onDocumentChanged(): void {
+    const jump = this.jumpToEnd;
+    this.jumpToEnd = false;
+    for (const e of logEditors()) {
+      const f = this.follow.get(e);
+      if (jump || !f || f.on) this.toEnd(e, jump);
+    }
+  }
+
+  /** Scroll a log editor to the end and keep it following (also used when the log view is opened). */
+  toEnd(e: vscode.TextEditor, moveCursor: boolean): void {
+    const f = this.follow.get(e);
+    this.follow.set(e, { on: true, lastEnd: f?.lastEnd ?? -1 });
+    revealEnd(e, moveCursor);
+  }
+
+  /**
+   * Studio's stay-at-tail: a log view that shows the last line follows the new output, one scrolled up stays put.
+   * Scroll positions arrive late (the text may have grown meanwhile, a new editor reports its first position after
+   * our scroll), so "not at the end" alone means nothing. We only ever scroll down: a view that moved up was
+   * scrolled by the user.
+   */
+  onVisibleRangesChanged(e: vscode.TextEditor): void {
+    const end = e.visibleRanges[e.visibleRanges.length - 1]?.end.line ?? 0;
+    const f = this.follow.get(e) ?? { on: true, lastEnd: -1 };
+    if (end >= e.document.lineCount - 2) f.on = true;
+    else if (end < f.lastEnd) f.on = false;
+    f.lastEnd = end;
+    this.follow.set(e, f);
   }
 
   /** The run is over: the complete log is on disk. */
@@ -162,6 +218,8 @@ export class Runner implements vscode.Disposable {
       this.output,
       vscode.workspace.registerTextDocumentContentProvider(LOG_SCHEME, this.logDoc),
       vscode.languages.registerDocumentLinkProvider({ scheme: LOG_SCHEME }, this.logDoc),
+      vscode.workspace.onDidChangeTextDocument((e) => { if (isLogUri(e.document.uri)) this.logDoc.onDocumentChanged(); }),
+      vscode.window.onDidChangeTextEditorVisibleRanges((e) => { if (isLogUri(e.textEditor.document.uri)) this.logDoc.onVisibleRangesChanged(e.textEditor); }),
     );
   }
 
@@ -180,10 +238,12 @@ export class Runner implements vscode.Disposable {
   async showLog(): Promise<void> {
     const doc = await vscode.workspace.openTextDocument(LOG_URI);
     const shown = (await vscode.languages.setTextDocumentLanguage(doc, 'plaintext')) ?? doc;
-    await vscode.window.showTextDocument(shown, editorOptions());
+    const editor = await vscode.window.showTextDocument(shown, editorOptions());
     // a change event that fired while the document was being opened (or its language switched) is lost:
     // a fast run could end without its last lines ("Process ended") ever showing
     if (this.logDoc.isStale(shown)) this.logDoc.flush();
+    // Studio jumps to the end of the log when a run starts
+    this.logDoc.toEnd(editor, true);
   }
 
   private statusBusy = false;

@@ -13,12 +13,14 @@
 - Equation shortcut: typing `name..` (or `name(i,j)..`) offers the equation template with the name kept and the cursor on the first blank; a bare `..` offers the whole template.
 
 ### Changed
+- The GAMS log jumps to its end when a run starts and follows the output while the view is at the end, as in GAMS Studio; a log scrolled up stays where it is.
 - GDX viewer search highlights matches only once a search starts (Enter/F3); Esc removes the highlight and keeps the term. Label columns without a matching label are skipped.
 - Runs honor the output locations (`curdir`, `workdir`, `filestem`, `output`, `gdx`, `reference`) set in `gamsconfig.yaml` when finding the listing, GDX and reference files, as GAMS Studio 1.26.1 does. The configuration files are read from the GAMS standard locations, and entries limited by `minVersion`/`maxVersion` only apply to matching GAMS versions. Command-line values take precedence.
 - GDX Diff: one warning names the symbols whose differences are missing from the diff file because they would exceed the maximum dimension.
 - Model Library: a missing or broken library file no longer hides the other libraries (their errors are collected in the "GAMS Model Library" output), and the GAMS test library is no longer offered.
 
 ### Fixed
+- The outline and breadcrumbs of an open listing (`.lst`) were not updated after a new run: they kept the entries of the previous `.lxi`, which could point to wrong lines.
 - Debugger: GAMS could hang or quit during a debug session with many breakpoints. Every call to GAMS is now sent as one fixed-size 255-byte packet, and long breakpoint lists go out as separate calls (as in GAMS Studio 1.26.1). Debug and profile runs also honor the output locations in `gamsconfig.yaml`.
 - Syntax highlighting (from GAMS Studio 1.26.1): a missing `;` at the end of a statement no longer spoils the highlighting of the next statement when it starts with a statement keyword (declarations, `solve`, `option`, `put`, `display`, `loop`, ...), where GAMS allows leaving the `;` out.
 - Syntax highlighting: unquoted descriptions that start with `(` or `[` after a symbol's domain (e.g. `Parameter c(i) (cost in $) / ... /`) are shown as descriptions, and their brackets are no longer colored.

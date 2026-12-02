@@ -10,6 +10,7 @@ const FAKE = String.raw`#!/bin/sh
 f="$1"; b=$(basename "$f" .gms)
 case "$b" in
  long*) n=$(echo "$b" | sed 's/long//'); awk -v n=$n -v f="$f" 'BEGIN{for(i=1;i<=n*1000;i++){ if(i%500==0) print "--- m.gms(" i ") 3 Mb[FIL:\"" f "\"," i ",0]"; else print "--- line " i " of a long log with a little more text to be realistic"}}' ;;
+ slow) i=0; while [ $i -lt 40 ]; do i=$((i+1)); echo "--- slow line $i"; echo "--- more $i"; echo "--- and more $i"; sleep 0.1; done ;;
  fast) echo "--- fast run"; for i in 1 2 3 4 5 6 7 8; do sleep 0.04; echo "--- step $i"; done ;;
  execerr)
   echo "--- Starting compilation"
@@ -29,7 +30,7 @@ esac
   suiteSetup(async () => {
     sysdir = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-gams-it-'));
     fs.writeFileSync(path.join(sysdir, 'gams'), FAKE, { mode: 0o755 });
-    for (const n of ['long100', 'fast', 'execerr', 'dirty1', 'dirty2']) fs.writeFileSync(path.join(WS, n + '.gms'), `* ${n}\nScalar x /1/;\n`);
+    for (const n of ['long100', 'long2', 'slow', 'fast', 'execerr', 'dirty1', 'dirty2']) fs.writeFileSync(path.join(WS, n + '.gms'), `* ${n}\nScalar x /1/;\n`);
     await vscode.extensions.getExtension('eunseong-park.vscode-gams')?.activate();
     await cfg().update('sysdir', sysdir, vscode.ConfigurationTarget.Workspace);
   });
@@ -83,6 +84,40 @@ esac
       const doc = await runAndWait('fast', 15000);
       assert.match(doc.getText(), /--- fast run/);
     }
+  });
+
+  const logEditor = (): vscode.TextEditor | undefined => vscode.window.visibleTextEditors.find((e) => e.document.uri.scheme === 'gams-log');
+
+  test('the log view shows the end of the run (Studio jumps to the end and follows the output)', async () => {
+    const doc = await runAndWait('long2');
+    const ed = await waitFor('log at its end', () => {
+      const e = logEditor();
+      const end = e?.visibleRanges[e.visibleRanges.length - 1]?.end.line ?? -1;
+      return e && end >= doc.lineCount - 2 ? e : undefined;
+    });
+    assert.ok(doc.lineCount > 1000, `log has ${doc.lineCount} lines`);
+    assert.strictEqual(ed.selection.active.line, doc.lineCount - 1);
+  });
+
+  test('a log view scrolled up during a run stays where it is', async () => {
+    await open(file('slow.gms'));
+    await exec('gams.run');
+    const ed = await waitFor('slow run output', () => {
+      const e = logEditor();
+      const r = e?.visibleRanges[0];
+      // longer than the view: at the top, the last line is out of sight (otherwise following is right)
+      return e && r && e.document.lineCount > r.end.line - r.start.line + 15 ? e : undefined;
+    });
+    // like a user who scrolls up (again, if an update was already on its way)
+    await waitFor('scrolled to top', async () => {
+      if (ed.visibleRanges[0].start.line === 0) return true;
+      ed.revealRange(new vscode.Range(0, 0, 0, 0), vscode.TextEditorRevealType.AtTop);
+      await sleep(150);
+      return ed.visibleRanges[0].start.line === 0 ? true : undefined;
+    });
+    await waitFor('end of slow', () => (/\*\*\* Process ended/.test(ed.document.getText()) ? true : undefined), 30000);
+    await sleep(300);
+    assert.strictEqual(ed.visibleRanges[0].start.line, 0);
   });
 
   test('F9 saves all modified GAMS files, not only the active one', async () => {
