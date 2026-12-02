@@ -19,6 +19,14 @@ After you ran the model once, the list also holds symbols from your include file
 
 ![Completion](images/editor-completion.png)
 
+### Code snippets
+
+The same list offers the code templates of GAMS Studio, with the same triggers: `Set1` (short) and `Set2` (with text and elements) for a declaration, the same for `Parameter`, `Table`, `Equation` and every variable type, then `loop`, `for`, `while`, `repeat`, `if`, `solve`, `sum`, `embeddedCode`, `$onEcho`, `$ifThen` and more. Trigger words ignore case. Press `Tab` to move through the blanks you fill in. To see all of them, run **Insert Snippet** from the Command Palette.
+
+Type the name of an equation and two dots, for example `balance..`, and pick the first entry. The name stays and the cursor lands in the left side of the definition. Typing only `..` gives the template with a blank for the name.
+
+Studio's own snippet file is not read. To add templates of your own, run **Snippets: Configure Snippets** in VS Code and choose `gams`. Trigger matching there also ignores case.
+
 ## How do I see the structure of my model?
 
 Open the **Outline** view in the Explorer sidebar. It lists sets, parameters, variables, equations and models. Click an entry to jump there. `Ctrl+Shift+O` opens a search box for the same list.

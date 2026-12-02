@@ -1,0 +1,686 @@
+{
+  "Set1 - short": {
+    "prefix": "Set1",
+    "body": [
+      "Set",
+      "   ${1:s1}",
+      "   ${2:s2}",
+      "   ${3:s3}(${4:s1})",
+      "   ${5:s4}(${6:s2},${7:s3});$0"
+    ],
+    "description": "short"
+  },
+  "Set2 - extended": {
+    "prefix": "Set2",
+    "body": [
+      "Set",
+      "   ${1:s1}        '${2:text-s1}' / ${3:a} 'text-a',",
+      "                         ${4:b} 'text-b',",
+      "                         ${5:c} 'text-c' /",
+      "   ${6:s2}        '${7:text-s2}' / ${8:s2h1} * ${9:s2h9} /",
+      "   ${10:s3}(${11:s1})    '${12:text-s3}' / ${13:a}, ${14:c} /",
+      "   ${15:s4}(${16:s2},${17:s3}) '${18:text-s4}' / ${19:s2h3}.${20:a} 'text-s2h3.a',",
+      "                         ${21:s2h5}.${22:c} 'text-s2h5.c' /;$0"
+    ],
+    "description": "extended"
+  },
+  "Singleton Set1 - short": {
+    "prefix": "Singleton Set1",
+    "body": [
+      "Singleton Set",
+      "   ${1:ss1}(${2:s1})",
+      "   ${3:ss2}(${4:s1},${5:s2});$0"
+    ],
+    "description": "short"
+  },
+  "Singleton Set2 - extended": {
+    "prefix": "Singleton Set2",
+    "body": [
+      "Singleton Set",
+      "   ${1:ss1}        '${2:text-ss1}' / ${3:s1} 'text-s1' /",
+      "   ${4:ss2}(${5:s1})    '${6:text-ss2}' / ${7:a} 'text-a' /",
+      "   ${8:ss3}(${9:s1},${10:s2}) '${11:text-ss3}' / ${12:a}.${13:s2h4} 'text-a.s2h4' /;$0"
+    ],
+    "description": "extended"
+  },
+  "Alias": {
+    "prefix": "Alias",
+    "body": [
+      "Alias (${1:v1}, ${2:v2});$0"
+    ]
+  },
+  "Variable1 - short": {
+    "prefix": "Variable1",
+    "body": [
+      "Variable",
+      "   ${1:v1}",
+      "   ${2:v2}(${3:s1})",
+      "   ${4:v3}(${5:s1},${6:s2});$0"
+    ],
+    "description": "short"
+  },
+  "Free Variable1 - short": {
+    "prefix": "Free Variable1",
+    "body": [
+      "Free Variable",
+      "   ${1:v1}",
+      "   ${2:v2}(${3:s1})",
+      "   ${4:v3}(${5:s1},${6:s2});$0"
+    ],
+    "description": "short"
+  },
+  "Variable2 - extended": {
+    "prefix": "Variable2",
+    "body": [
+      "Variable",
+      "   ${1:v1}        '${2:text-v1}' / ${3:l} 0.1 /",
+      "   ${4:v2}(${5:s1})    '${6:text-v2}' / ${7:a.lo} 21,",
+      "                         ${8:b.up} 22 /",
+      "   ${9:v3}(${10:s1},${11:s2}) '${12:text-v3}' / ${13:a}.${14:s2h1.up} 1,",
+      "                         ${15:a}.${16:s2h3.lo} 0,",
+      "                         ${17:a}.${18:s2h1.l} 0.2 /;$0"
+    ],
+    "description": "extended"
+  },
+  "Free Variable2 - extended": {
+    "prefix": "Free Variable2",
+    "body": [
+      "Free Variable",
+      "   ${1:v1}        '${2:text-v1}' / ${3:l} 0.1 /",
+      "   ${4:v2}(${5:s1})    '${6:text-v2}' / ${7:a.lo} 21,",
+      "                         ${8:b.up} 22 /",
+      "   ${9:v3}(${10:s1},${11:s2}) '${12:text-v3}' / ${13:a}.${14:s2h1.up} 1,",
+      "                         ${15:a}.${16:s2h3.lo} 0,",
+      "                         ${17:a}.${18:s2h1.l} 0.2 /;$0"
+    ],
+    "description": "extended"
+  },
+  "Binary Variable1 - short": {
+    "prefix": "Binary Variable1",
+    "body": [
+      "Binary Variable",
+      "   ${1:v1}",
+      "   ${2:v2}(${3:s1})",
+      "   ${4:v3}(${5:s1},${6:s2});$0"
+    ],
+    "description": "short"
+  },
+  "Binary Variable2 - extended": {
+    "prefix": "Binary Variable2",
+    "body": [
+      "Binary Variable",
+      "   ${1:v1}        '${2:text-v1}' / ${3:l} 1 /",
+      "   ${4:v2}(${5:s1})    '${6:text-v2}' / ${7:a.lo} 0,",
+      "                         ${8:b.up} 1 /",
+      "   ${9:v3}(${10:s1},${11:s2}) '${12:text-v3}' / ${13:a}.${14:s2h1.up} 1,",
+      "                         ${15:a}.${16:s2h3.lo} 0,",
+      "                         ${17:a}.${18:s2h1.l} 1 /;$0"
+    ],
+    "description": "extended"
+  },
+  "Integer Variable1 - short": {
+    "prefix": "Integer Variable1",
+    "body": [
+      "Integer Variable",
+      "   ${1:v1}",
+      "   ${2:v2}(${3:s1})",
+      "   ${4:v3}(${5:s1},${6:s2});$0"
+    ],
+    "description": "short"
+  },
+  "Integer Variable2 - extended": {
+    "prefix": "Integer Variable2",
+    "body": [
+      "Integer Variable",
+      "   ${1:v1}        '${2:text-v1}' / ${3:l} 3 /",
+      "   ${4:v2}(${5:s1})    '${6:text-v2}' / ${7:a.lo} 21,",
+      "                         ${8:b.up} 22 /",
+      "   ${9:v3}(${10:s1},${11:s2}) '${12:text-v3}' / ${13:a}.${14:s2h1.up} 3,",
+      "                         ${15:a}.${16:s2h3.lo} 0,",
+      "                         ${17:a}.${18:s2h1.l} 2 /;$0"
+    ],
+    "description": "extended"
+  },
+  "Negative Variable1 - short": {
+    "prefix": "Negative Variable1",
+    "body": [
+      "Negative Variable",
+      "   ${1:v1}",
+      "   ${2:v2}(${3:s1})",
+      "   ${4:v3}(${5:s1},${6:s2});$0"
+    ],
+    "description": "short"
+  },
+  "Negative Variable2 - extended": {
+    "prefix": "Negative Variable2",
+    "body": [
+      "Negative Variable",
+      "   ${1:v1}        '${2:text-v1}' / ${3:l} -0.1 /",
+      "   ${4:v2}(${5:s1})    '${6:text-v2}' / ${7:a.lo} -22,",
+      "                         ${8:b.up} -21 /",
+      "   ${9:v3}(${10:s1},${11:s2}) '${12:text-v3}' / ${13:a}.${14:s2h1.up} 0,",
+      "                         ${15:a}.${16:s2h3.lo} -1,",
+      "                         ${17:a}.${18:s2h1.l} -0.2 /;$0"
+    ],
+    "description": "extended"
+  },
+  "NonNegative Variable1 - short": {
+    "prefix": "NonNegative Variable1",
+    "body": [
+      "NonNegative Variable",
+      "   ${1:v1}",
+      "   ${2:v2}(${3:s1})",
+      "   ${4:v3}(${5:s1},${6:s2});$0"
+    ],
+    "description": "short"
+  },
+  "NonNegative Variable2 - extended": {
+    "prefix": "NonNegative Variable2",
+    "body": [
+      "NonNegative Variable",
+      "   ${1:v1}        '${2:text-v1}' / ${3:l} 0.1 /",
+      "   ${4:v2}(${5:s1})    '${6:text-v2}' / ${7:a.lo} 21,",
+      "                         ${8:b.up} 22 /",
+      "   ${9:v3}(${10:s1},${11:s2}) '${12:text-v3}' / ${13:a}.${14:s2h1.up} 1,",
+      "                         ${15:a}.${16:s2h3.lo} 0,",
+      "                         ${17:a}.${18:s2h1.l} 0.2 /;$0"
+    ],
+    "description": "extended"
+  },
+  "Positive Variable1 - short": {
+    "prefix": "Positive Variable1",
+    "body": [
+      "Positive Variable",
+      "   ${1:v1}",
+      "   ${2:v2}(${3:s1})",
+      "   ${4:v3}(${5:s1},${6:s2});$0"
+    ],
+    "description": "short"
+  },
+  "Positive Variable2 - extended": {
+    "prefix": "Positive Variable2",
+    "body": [
+      "Positive Variable",
+      "   ${1:v1}        '${2:text-v1}' / ${3:l} 0.1 /",
+      "   ${4:v2}(${5:s1})    '${6:text-v2}' / ${7:a.lo} 21,",
+      "                         ${8:b.up} 22 /",
+      "   ${9:v3}(${10:s1},${11:s2}) '${12:text-v3}' / ${13:a}.${14:s2h1.up} 1,",
+      "                         ${15:a}.${16:s2h3.lo} 0,",
+      "                         ${17:a}.${18:s2h1.l} 0.2 /;$0"
+    ],
+    "description": "extended"
+  },
+  "SemiCont Variable1 - short": {
+    "prefix": "SemiCont Variable1",
+    "body": [
+      "SemiCont Variable",
+      "   ${1:v1}",
+      "   ${2:v2}(${3:s1})",
+      "   ${4:v3}(${5:s1},${6:s2});$0"
+    ],
+    "description": "short"
+  },
+  "SemiCont Variable2 - extended": {
+    "prefix": "SemiCont Variable2",
+    "body": [
+      "SemiCont Variable",
+      "   ${1:v1}        '${2:text-v1}' / ${3:l} 0.1 /",
+      "   ${4:v2}(${5:s1})    '${6:text-v2}' / ${7:a.lo} 21,",
+      "                         ${8:b.up} 22 /",
+      "   ${9:v3}(${10:s1},${11:s2}) '${12:text-v3}' / ${13:a}.${14:s2h1.up} 1,",
+      "                         ${15:a}.${16:s2h3.lo} 0,",
+      "                         ${17:a}.${18:s2h1.l} 0.2 /;$0"
+    ],
+    "description": "extended"
+  },
+  "SemiInt Variable1 - short": {
+    "prefix": "SemiInt Variable1",
+    "body": [
+      "SemiInt Variable",
+      "   ${1:v1}",
+      "   ${2:v2}(${3:s1})",
+      "   ${4:v3}(${5:s1},${6:s2});$0"
+    ],
+    "description": "short"
+  },
+  "SemiInt Variable2 - extended": {
+    "prefix": "SemiInt Variable2",
+    "body": [
+      "SemiInt Variable",
+      "   ${1:v1}        '${2:text-v1}' / ${3:l} 1 /",
+      "   ${4:v2}(${5:s1})    '${6:text-v2}' / ${7:a.lo} 21,",
+      "                         ${8:b.up} 22 /",
+      "   ${9:v3}(${10:s1},${11:s2}) '${12:text-v3}' / ${13:a}.${14:s2h1.up} 3,",
+      "                         ${15:a}.${16:s2h3.lo} 0,",
+      "                         ${17:a}.${18:s2h1.l} 2 /;$0"
+    ],
+    "description": "extended"
+  },
+  "SOS1 Variable1 - short": {
+    "prefix": "SOS1 Variable1",
+    "body": [
+      "SOS1 Variable",
+      "   ${1:v1}(${2:s1})",
+      "   ${3:v2}(${4:s1},${5:s2});$0"
+    ],
+    "description": "short"
+  },
+  "SOS1 Variable2 - extended": {
+    "prefix": "SOS1 Variable2",
+    "body": [
+      "SOS1 Variable",
+      "   ${1:v1}        '${2:text-v1}' / ${3:l} 0.1 /",
+      "   ${4:v2}(${5:s1})    '${6:text-v2}' / ${7:a.lo} 0,",
+      "                         ${8:b.up} 2 /",
+      "   ${9:v3}(${10:s1},${11:s2}) '${12:text-v3}' / ${13:a}.${14:s2h1.up} 2,",
+      "                         ${15:a}.${16:s2h3.lo} 0,",
+      "                         ${17:a}.${18:s2h1.l} 0.2 /;$0"
+    ],
+    "description": "extended"
+  },
+  "SOS2 Variable1 - short": {
+    "prefix": "SOS2 Variable1",
+    "body": [
+      "SOS2 Variable",
+      "   ${1:v1}(${2:s1})",
+      "   ${3:v2}(${4:s1},${5:s2});$0"
+    ],
+    "description": "short"
+  },
+  "SOS2 Variable2 - extended": {
+    "prefix": "SOS2 Variable2",
+    "body": [
+      "SOS2 Variable",
+      "   ${1:v1}        '${2:text-v1}' / ${3:l} 0.1 /",
+      "   ${4:v2}(${5:s1})    '${6:text-v2}' / ${7:a.lo} 0,",
+      "                         ${8:b.up} 2 /",
+      "   ${9:v3}(${10:s1},${11:s2}) '${12:text-v3}' / ${13:a}.${14:s2h5.l} 2,",
+      "                         ${15:a}.${16:s2h6.l} 5,",
+      "                         ${17:a}.${18:s2h5.lo} 0.2 /;$0"
+    ],
+    "description": "extended"
+  },
+  "Scalar1 - short": {
+    "prefix": "Scalar1",
+    "body": [
+      "Scalar",
+      "   ${1:s1}",
+      "   ${3:s2};$0"
+    ],
+    "description": "short"
+  },
+  "Scalar2 - extended": {
+    "prefix": "Scalar2",
+    "body": [
+      "Scalar",
+      "   ${1:s1} '${2:text-s1}' / ${3:1} /",
+      "   ${4:s2} '${5:text-s2}' / ${6:2} /;$0"
+    ],
+    "description": "extended"
+  },
+  "Parameter1 - short": {
+    "prefix": "Parameter1",
+    "body": [
+      "Parameter",
+      "   ${1:p1}",
+      "   ${2:p2}(${3:s1})",
+      "   ${4:p3}(${5:s1},${6:s2});$0"
+    ],
+    "description": "short"
+  },
+  "Parameter2 - extended": {
+    "prefix": "Parameter2",
+    "body": [
+      "Parameter",
+      "   ${1:p1}        '${2:text-p1}' / 123 /",
+      "   ${3:p2}(${4:s1})    '${5:text-p2}' / ${6:a} 1,",
+      "                         ${7:b} 2 /",
+      "   ${8:p3}(${9:s1},${10:s2}) '${11:text-p3}' / ${12:a.s2h1} 1,",
+      "                         ${13:b.s2h1} 2 /;$0"
+    ],
+    "description": "extended"
+  },
+  "Equation1 - short": {
+    "prefix": "Equation1",
+    "body": [
+      "Equation",
+      "   ${1:eq1}",
+      "   ${3:eq2}(${4:s1});$0"
+    ],
+    "description": "short"
+  },
+  "Equation2 - extended": {
+    "prefix": "Equation2",
+    "body": [
+      "Equation",
+      "   ${1:eq1}        '${2:text-eq1}' / l 1 /",
+      "   ${3:eq2}(${4:s1})    '${5:text-eq2}' / ${6:a.lo} 1,",
+      "                           ${7:a.up} 2 /",
+      "   ${8:eq3}(${9:s1},${10:s2}) '${11:text-eq3}' / ${12:a.s2h1.lo} 1,",
+      "                           ${13:b.s2h1.up} 2 /;$0"
+    ],
+    "description": "extended"
+  },
+  "Function": {
+    "prefix": "Function",
+    "body": [
+      "Function",
+      "   ${1:fn1} /${2:def1}/",
+      "   ${3:fn2} /${4:def2}/;$0"
+    ]
+  },
+  "Model": {
+    "prefix": "Model",
+    "body": [
+      "Model",
+      "   ${1:name1} '${2:text1}' / ${3:def1} /",
+      "   ${4:name2} '${5:text2}' / ${6:def2} /;$0"
+    ]
+  },
+  "Table1 - dim2": {
+    "prefix": "Table1",
+    "body": [
+      "Table ${1:t1}(${2:s1},${3:s2}) '${4:text}'",
+      "      ${5:s2h1} ${6:s2h2} ${7:s2h3}",
+      "   ${8:a}   ${9:1.1}  ${10:1.2}  ${11:1.3}",
+      "   ${12:b}   ${13:2.1}  ${14:2.2}  ${15:2.3};$0"
+    ],
+    "description": "dim2"
+  },
+  "Table2 - dim4": {
+    "prefix": "Table2",
+    "body": [
+      "Table ${1:t1}(${2:i},${3:j},${4:k},${5:l}) '${6:text}'",
+      "          ${7:k1}.${8:l1} ${9:k1}.${10:l2} ${11:k2}.${12:l1}",
+      "   ${13:i1}.${14:j1}    ${15:1.1}   ${16:1.2}   ${17:1.3}",
+      "   ${18:i1}.${19:j2}    ${20:2.1}   ${21:2.2}   ${22:2.3};$0"
+    ],
+    "description": "dim4"
+  },
+  "File": {
+    "prefix": "File",
+    "body": [
+      "File ${1:name} '${2:text}' /${3:file}/;$0"
+    ]
+  },
+  "if": {
+    "prefix": "if",
+    "body": [
+      "if (${1:condition},",
+      "   ${2:statement};",
+      ");"
+    ]
+  },
+  "for - loop": {
+    "prefix": "for",
+    "body": [
+      "for (${1:i} = ${2:1} to ${3:10},",
+      "   ${4:statement};$0",
+      ");"
+    ],
+    "description": "loop"
+  },
+  "loop - loop over a set": {
+    "prefix": "loop",
+    "body": [
+      "loop (${1:s1},",
+      "   ${2:statement};$0",
+      ");"
+    ],
+    "description": "loop over a set"
+  },
+  "while - loop": {
+    "prefix": "while",
+    "body": [
+      "while (${1:condition},",
+      "   ${2:statement};$0",
+      ");"
+    ],
+    "description": "loop"
+  },
+  "repeat - loop": {
+    "prefix": "repeat",
+    "body": [
+      "repeat (",
+      "   ${2:statement};$0",
+      "until ${1:condition} );"
+    ],
+    "description": "loop"
+  },
+  "embeddedCode": {
+    "prefix": "embeddedCode",
+    "body": [
+      "embeddedCode ${1:python}:",
+      "   ${2:statement}$0",
+      "endEmbeddedCode"
+    ]
+  },
+  "embeddedCodeS": {
+    "prefix": "embeddedCodeS",
+    "body": [
+      "embeddedCodeS ${1:python}:",
+      "   ${2:statement}$0",
+      "endEmbeddedCode"
+    ]
+  },
+  "embeddedCodeV": {
+    "prefix": "embeddedCodeV",
+    "body": [
+      "embeddedCodeV ${1:python}:",
+      "   ${2:statement}$0",
+      "endEmbeddedCode"
+    ]
+  },
+  "continueEmbeddedCode": {
+    "prefix": "continueEmbeddedCode",
+    "body": [
+      "continueEmbeddedCode ${1:python}:",
+      "   ${2:statement}$0",
+      "endEmbeddedCode"
+    ]
+  },
+  "continueEmbeddedCodeS": {
+    "prefix": "continueEmbeddedCodeS",
+    "body": [
+      "continueEmbeddedCodeS ${1:python}:",
+      "   ${2:statement}$0",
+      "endEmbeddedCode"
+    ]
+  },
+  "continueEmbeddedCodeV": {
+    "prefix": "continueEmbeddedCodeV",
+    "body": [
+      "continueEmbeddedCodeV ${1:python}:",
+      "   ${2:statement}$0",
+      "endEmbeddedCode"
+    ]
+  },
+  "$onEmbeddedCode": {
+    "prefix": "$onEmbeddedCode",
+    "body": [
+      "\\$onEmbeddedCode ${1:python}:",
+      "   ${2:statement}$0",
+      "\\$offEmbeddedCode"
+    ]
+  },
+  "$onEmbeddedCodeS": {
+    "prefix": "$onEmbeddedCodeS",
+    "body": [
+      "\\$onEmbeddedCodeS ${1:python}:",
+      "   ${2:statement}$0",
+      "\\$offEmbeddedCode"
+    ]
+  },
+  "$onEmbeddedCodeV": {
+    "prefix": "$onEmbeddedCodeV",
+    "body": [
+      "\\$onEmbeddedCodeV ${1:python}:",
+      "   ${2:statement}$0",
+      "\\$offEmbeddedCode"
+    ]
+  },
+  "$onEcho": {
+    "prefix": "$onEcho",
+    "body": [
+      "\\$onEcho > ${1:file}",
+      "${2:output}$0",
+      "\\$offEcho"
+    ]
+  },
+  "$onEchoS": {
+    "prefix": "$onEchoS",
+    "body": [
+      "\\$onEchoS > ${1:file}",
+      "${2:output}$0",
+      "\\$offEcho"
+    ]
+  },
+  "$onEchoV": {
+    "prefix": "$onEchoV",
+    "body": [
+      "\\$onEchoV > ${1:file}",
+      "${2:output}$0",
+      "\\$offEcho"
+    ]
+  },
+  "$onPut": {
+    "prefix": "$onPut",
+    "body": [
+      "\\$onPut",
+      "${1:text}$0",
+      "\\$offPut"
+    ]
+  },
+  "$onPutS": {
+    "prefix": "$onPutS",
+    "body": [
+      "\\$onPutS",
+      "${1:text}$0",
+      "\\$offPut"
+    ]
+  },
+  "$onPutV": {
+    "prefix": "$onPutV",
+    "body": [
+      "\\$onPutV",
+      "${1:text}$0",
+      "\\$offPut"
+    ]
+  },
+  "$onExternalInput": {
+    "prefix": "$onExternalInput",
+    "body": [
+      "\\$onExternalInput",
+      "${1:text}$0",
+      "\\$offExternalInput"
+    ]
+  },
+  "$onExternalOutput": {
+    "prefix": "$onExternalOutput",
+    "body": [
+      "\\$onExternalOutput",
+      "${1:text}$0",
+      "\\$offExternalOutput"
+    ]
+  },
+  "$ifThen": {
+    "prefix": "$ifThen",
+    "body": [
+      "\\$ifThen ${1:condition}",
+      "   ${2:statement};$0",
+      "\\$endIf"
+    ]
+  },
+  "$ifThenI": {
+    "prefix": "$ifThenI",
+    "body": [
+      "\\$ifThenI ${1:condition}",
+      "   ${2:statement};$0",
+      "\\$endIf"
+    ]
+  },
+  "$ifThenE": {
+    "prefix": "$ifThenE",
+    "body": [
+      "\\$ifThenE ${1:condition}",
+      "   ${2:statement};$0",
+      "\\$endIf"
+    ]
+  },
+  "$onFold": {
+    "prefix": "$onFold",
+    "body": [
+      "\\$onFold",
+      "${1:code}$0",
+      "\\$offFold"
+    ]
+  },
+  "$onText": {
+    "prefix": "$onText",
+    "body": [
+      "\\$onText",
+      "${1:comment}$0",
+      "\\$offText"
+    ]
+  },
+  "solve": {
+    "prefix": "solve",
+    "body": [
+      "solve ${1:modelName} using ${2:lp} minimizing ${3:objVar};$0"
+    ]
+  },
+  "sum": {
+    "prefix": "sum",
+    "body": [
+      "sum(${1:a}, ${2:b})$0"
+    ]
+  },
+  "prod": {
+    "prefix": "prod",
+    "body": [
+      "prod(${1:a}, ${2:b})$0"
+    ]
+  },
+  "max": {
+    "prefix": "max",
+    "body": [
+      "max(${1:a}, ${2:b})$0"
+    ]
+  },
+  "min": {
+    "prefix": "min",
+    "body": [
+      "min(${1:a}, ${2:b})$0"
+    ]
+  },
+  "smax": {
+    "prefix": "smax",
+    "body": [
+      "smax(${1:a}, ${2:b})$0"
+    ]
+  },
+  "smin": {
+    "prefix": "smin",
+    "body": [
+      "smin(${1:a}, ${2:b})$0"
+    ]
+  },
+  "sand": {
+    "prefix": "sand",
+    "body": [
+      "sand(${1:a}, ${2:b})$0"
+    ]
+  },
+  "sor": {
+    "prefix": "sor",
+    "body": [
+      "sor(${1:a}, ${2:b})$0"
+    ]
+  },
+  "power": {
+    "prefix": "power",
+    "body": [
+      "power(${1:x}, ${2:y})$0"
+    ]
+  }
+}

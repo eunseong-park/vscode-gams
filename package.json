@@ -192,6 +192,14 @@
     ],
     "snippets": [
       {
+        "language": "gams",
+        "path": "./snippets/gams.json"
+      },
+      {
+        "language": "gams-inc",
+        "path": "./snippets/gams.json"
+      },
+      {
         "language": "yaml",
         "path": "./snippets/connect.json"
       }

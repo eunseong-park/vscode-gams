@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- GAMS Studio 1.26's code snippets (declarations in short and extended form, `loop`, `for`, `while`, `repeat`, `if`, `solve`, `sum`, embedded code, `$onEcho`, `$ifThen` and more) for `.gms` and `.inc` files. Own snippets can be added with VS Code's **Snippets: Configure Snippets**.
+- Equation shortcut: typing `name..` (or `name(i,j)..`) offers the equation template with the name kept and the cursor on the first blank; a bare `..` offers the whole template.
+
 ### Changed
 - Runs honor the output locations (`curdir`, `workdir`, `filestem`, `output`, `gdx`, `reference`) set in `gamsconfig.yaml` when finding the listing, GDX and reference files, as GAMS Studio 1.26.1 does. The configuration files are read from the GAMS standard locations, and entries limited by `minVersion`/`maxVersion` only apply to matching GAMS versions. Command-line values take precedence.
 - GDX Diff: one warning names the symbols whose differences are missing from the diff file because they would exceed the maximum dimension.

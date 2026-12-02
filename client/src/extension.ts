@@ -22,6 +22,7 @@ import { registerConnect } from './connect/connect';
 import { registerEditCommands } from './edit/commands';
 import { registerBracketColors } from './edit/bracketColors';
 import { registerParentheses } from './edit/parentheses';
+import { registerSnippets } from './edit/snippets';
 import { openInStudio } from './studio/openInStudio';
 import { registerLegacy, runWithLegacy } from './legacy/legacyVscode';
 import { registerGamsTasks } from './tasks/gamsTasks';
@@ -67,6 +68,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     registerEditCommands(),
     registerParentheses(() => lsp.getLanguageClient()),
     registerBracketColors(() => lsp.getLanguageClient()),
+    registerSnippets(),
     vscode.commands.registerCommand('gams.openInStudio', (uri?: vscode.Uri) => openInStudio(uri)),
     vscode.commands.registerCommand('gams.interrupt', () => runner.interrupt()),
     vscode.commands.registerCommand('gams.stop', () => runner.stop()),
