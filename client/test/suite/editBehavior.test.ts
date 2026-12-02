@@ -56,10 +56,10 @@ suite('Studio edit behavior', () => {
 
   test('keybindings apply to GAMS editors only', () => {
     const kb = (vscode.extensions.getExtension(EXT_ID)!.packageJSON.contributes.keybindings as { command: string; key: string; when: string }[]);
-    for (const [command, key] of [['gams.blankOps.eolToSpace', 'ctrl+j'], ['gams.newLine', 'enter']]) {
-      const k = kb.find((x) => x.command === command && x.key === key);
-      assert.ok(k, command);
-      assert.ok(k.when.includes('editorLangId =~ /^gams(-inc)?$/'), command);
-    }
+    const k = kb.find((x) => x.command === 'gams.newLine' && x.key === 'enter');
+    assert.ok(k);
+    assert.ok(k.when.includes('editorLangId =~ /^gams(-inc)?$/'));
+    // VS Code's Ctrl+J (toggle panel) stays: EOL to Space has no default shortcut
+    assert.ok(!kb.some((x) => x.command.startsWith('gams.blankOps.')));
   });
 });

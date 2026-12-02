@@ -4,7 +4,7 @@
 
 ### Added
 - GAMS Studio 1.26's code snippets (declarations in short and extended form, `loop`, `for`, `while`, `repeat`, `if`, `solve`, `sum`, embedded code, `$onEcho`, `$ifThen` and more) for `.gms` and `.inc` files. Own snippets can be added with VS Code's **Snippets: Configure Snippets**.
-- **GAMS: Blank Operations** commands from GAMS Studio 1.26 (trim leading, trailing or both, EOL to space, TAB to space), also in an editor context submenu. `Ctrl+J` (`Cmd+J` on macOS) joins lines in GAMS editors, as in Studio.
+- **GAMS: Blank Operations** commands from GAMS Studio 1.26 (trim leading, trailing or both, EOL to space, TAB to space), also in an editor context submenu. Unlike in Studio, EOL to Space has no shortcut (VS Code uses `Ctrl+J` for the panel); it can be bound in Keyboard Shortcuts.
 - Optional Studio-style indentation on Enter (`gams.editor.studioAutoIndent`, off by default): the new line gets the bigger indentation of the neighboring non-empty lines, trailing blanks are removed, and Enter inside the leading blanks pushes the line down.
 - Double-clicking a dollar control option at the start of a line selects the `$` too (`gams.editor.studioDoubleClickDollar`).
 - GDX viewer heatmap (GAMS Studio 1.26): numbers are colored from low to high per column, optionally scaled to the value filter bounds ("Use Filter"); disabled when it makes no sense. In the table view, choose which variable/equation attributes are colored (Ctrl+click for several). Colors follow the theme or `gams.gdxViewer.heatmapLowColor`/`heatmapHighColor`.

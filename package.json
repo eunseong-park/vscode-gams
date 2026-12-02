@@ -528,12 +528,6 @@
         "when": "editorTextFocus && editorLangId =~ /^gams(-inc)?$/ && config.gams.editor.studioParentheses"
       },
       {
-        "command": "gams.blankOps.eolToSpace",
-        "key": "ctrl+j",
-        "mac": "cmd+j",
-        "when": "editorTextFocus && !editorReadonly && editorLangId =~ /^gams(-inc)?$/"
-      },
-      {
         "command": "gams.newLine",
         "key": "enter",
         "when": "editorTextFocus && !editorReadonly && editorLangId =~ /^gams(-inc)?$/ && config.gams.editor.studioAutoIndent && !editorHasMultipleSelections && !suggestWidgetVisible && !inSnippetMode"
