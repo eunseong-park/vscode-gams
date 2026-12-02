@@ -147,16 +147,21 @@ export class ComServer {
     this.call('addBP', [String(contLine)]);
   }
 
-  /** Returns false when the breakpoints could not be sent (not connected or a call line too long). */
+  /**
+   * Server::addBreakpoints: one addBP call per '|'-joined part that fits into a packet.
+   * Returns false when the breakpoints could not be sent (not connected or a call line too long).
+   */
   addBreakpoints(contLines: readonly number[]): boolean {
-    const args = splitBpArgs(contLines);
-    if (args.length === 0) return true;
+    const parts = splitBpArgs(contLines);
+    if (parts.length === 0) return true;
     if (!this.connected) {
-      this.call('addBP', args);
+      this.call('addBP', parts);
       return false;
     }
     let ok = true;
-    for (const p of encodeCall('addBP', args, (m) => { ok = false; this.ev.log?.(m); })) this.write(p);
+    for (const part of parts) {
+      for (const p of encodeCall('addBP', [part], (m) => { ok = false; this.ev.log?.(m); })) this.write(p);
+    }
     return ok;
   }
 

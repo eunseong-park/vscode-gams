@@ -32,49 +32,54 @@ const REPLIES: ReadonlySet<string> = new Set<ReplyKeyword>([
 export const FIRST_DEBUG_PORT = 3563;
 export const LAST_DEBUG_PORT = 4563;
 
+/** server.cpp CMaxPacketLength: GAMS reads the calls in packets of this many bytes. */
+export const MAX_PACKET_LENGTH = 255;
+/** server.cpp CDataLineOverhead: the '\n' in front of a data line plus at least one '\t' terminating the packet. */
+export const DATA_LINE_OVERHEAD = 2;
+
 /**
- * Server::callProcedure: keyword, then one argument per line; a single packet must stay
- * below 255 characters, longer argument lists are split into several packets that repeat
- * the keyword. Each packet is terminated by a TAB. Returns the packets (with the TAB).
- * Arguments that can never fit are dropped (Studio logs "Call line too long").
+ * Server::callProcedure (Studio 1.26.1): the keyword, then one argument (data line) per line, packed
+ * into packets of exactly MAX_PACKET_LENGTH UTF-8 bytes: as many arguments as fit go into a packet,
+ * further packets repeat the keyword for the remaining arguments. Each packet is padded with TABs
+ * (at least one), because GAMS does not join a call that is split over two reads: packets written in
+ * a row arrive as one stream, and the fixed size keeps every call aligned with the reads of GAMS.
+ * Returns the packets. When an argument can never fit, the call stops there (packets before it are
+ * still returned) and "Call line too long" is logged, like Studio.
  */
 export function encodeCall(keyword: CallKeyword, args: readonly string[] = [], log?: (m: string) => void): string[] {
   const res: string[] = [];
-  const remain = [...args];
-  let ready: string = keyword;
-  let progress = true;
-  while (remain.length > 0 || progress) {
-    if (remain.length > 0 && ready.length + 2 + remain[0].length < 255) {
-      ready += '\n' + remain.shift();
-      progress = true;
+  const keywordBytes = Buffer.byteLength(keyword, 'utf8');
+  let i = 0;
+  do {
+    let packet: string = keyword;
+    let bytes = keywordBytes;
+    while (i < args.length) {
+      const lineBytes = Buffer.byteLength(args[i], 'utf8');
+      if (bytes + DATA_LINE_OVERHEAD + lineBytes > MAX_PACKET_LENGTH) break;
+      packet += '\n' + args[i++];
+      bytes += 1 + lineBytes;
     }
-    if (!progress) {
-      log?.(`GAMScom-Server: Call line too long. Can't send more than 255 characters at once '${keyword}:${remain[0]}'`);
-      break;
+    if (bytes === keywordBytes && i < args.length) {
+      log?.(`GAMScom-Server: Call line too long. Can't send more than ${MAX_PACKET_LENGTH} bytes at once '${keyword}:${args[i]}'`);
+      return res;
     }
-    if (remain.length === 0 || ready.length + 2 + remain[0].length >= 255) {
-      // deviation: Studio would also send a bare keyword here when the first argument is too long
-      // (for delBP/addBP that means "all"); skip such a packet
-      if (ready !== keyword || args.length === 0) res.push(ready + '\t');
-      ready = keyword;
-      progress = false;
-    }
-  }
+    res.push(packet + '\t'.repeat(MAX_PACKET_LENGTH - bytes));
+  } while (i < args.length);
   return res;
 }
 
-/** Server::toBpString: contLNs joined by '|'. */
-export function toBpString(lines: readonly number[]): string {
-  return lines.join('|');
+/** The call of a packet built by encodeCall: the packet without its TAB padding. */
+export function packetCall(packet: string): string {
+  return packet.replace(/\t+$/, '');
 }
 
-/** Max length of one '|'-joined addBP argument: with the keyword and separators it stays below the 255 character packet limit. */
-export const MAX_BP_ARG = 240;
+/** Longest data line of an addBP packet (Server::addBreakpoints: keyword + '\n' + data + '\t'). */
+export const MAX_BP_ARG = MAX_PACKET_LENGTH - DATA_LINE_OVERHEAD - 'addBP'.length;
 
 /**
- * Like toBpString, but split into several '|'-joined arguments of at most `max` characters each.
- * encodeCall packs the arguments into packets (a single joined argument of >= ~245 characters would not fit
- * into any packet and be dropped).
+ * Server::toBpStrings: the contLNs joined by '|', split into strings of at most `max` characters.
+ * ComServer.addBreakpoints sends one addBP call per string, keeping the single data line
+ * "contLN[|contLN]" of addBP.
  */
 export function splitBpArgs(lines: readonly number[], max = MAX_BP_ARG): string[] {
   const res: string[] = [];

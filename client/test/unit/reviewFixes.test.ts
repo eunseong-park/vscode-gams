@@ -6,7 +6,7 @@ import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
 import { beginBusy, CoalescedRunner, isBusy } from '../../src/run/busy';
 import { buildRefCompileArgs } from '../../src/run/refUpdate';
-import { encodeCall, splitBpArgs } from '../../src/debug/protocol';
+import { encodeCall, MAX_BP_ARG, MAX_PACKET_LENGTH, packetCall, splitBpArgs } from '../../src/debug/protocol';
 import { resolveTargetDir } from '../../src/modellib/glb';
 import { csvLine, listRow, safeLabel, copyText } from '../../src/views/gdx/csv';
 
@@ -56,13 +56,14 @@ describe('addBP splitting', () => {
   it('100 breakpoints fit into packets', () => {
     const lines = Array.from({ length: 100 }, (_, i) => 100000 + i * 7);
     const args = splitBpArgs(lines);
-    assert.ok(args.length > 1 && args.every((a) => a.length <= 240));
+    assert.ok(args.length > 1 && args.every((a) => a.length <= MAX_BP_ARG));
     assert.deepStrictEqual(args.join('|').split('|').map(Number), lines);
     let dropped = false;
-    const packets = encodeCall('addBP', args, () => { dropped = true; });
+    const packets = args.flatMap((a) => encodeCall('addBP', [a], () => { dropped = true; }));
     assert.ok(!dropped);
-    assert.ok(packets.every((p) => p.length < 256));
-    const got = packets.flatMap((p) => p.replace(/\t$/, '').split('\n').slice(1)).join('|').split('|').map(Number);
+    assert.strictEqual(packets.length, args.length);
+    assert.ok(packets.every((p) => Buffer.byteLength(p) === MAX_PACKET_LENGTH));
+    const got = packets.flatMap((p) => packetCall(p).split('\n').slice(1)).join('|').split('|').map(Number);
     assert.deepStrictEqual(got, lines);
   });
 });

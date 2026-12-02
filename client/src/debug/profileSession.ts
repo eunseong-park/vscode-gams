@@ -18,6 +18,8 @@ import { ContinuousLineData } from './continuousLineData';
 import { fileKey } from './debugSession';
 import { Profiler } from './profiler';
 import { ComFeature } from './protocol';
+import { gamsConfigDirs, readConfigParameters } from '../options/gamsConfig';
+import { readGamsVersion } from '../installations';
 
 export interface ProfileLine {
   file: string;
@@ -102,7 +104,7 @@ export class ProfileRun {
     }
     const hasProfile = paramValue(this.userParams, 'profile') !== undefined;
     const params = [`ComPort=${this.server.port}`, ...(hasProfile ? [] : ['Profile=300']), ...this.userParams];
-    const { args, refPath, paths } = withReference(buildGamsArgs(this.program, params, false), this.program, this.workDir);
+    const { args, refPath, paths } = withReference(buildGamsArgs(this.program, params, false), this.program, this.workDir, readConfigParameters(gamsConfigDirs(this.sysdir), readGamsVersion(this.sysdir)));
     const ctx: HRefContext = {
       workDir: this.workDir,
       lst: paths.lst ?? '',

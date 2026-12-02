@@ -7,8 +7,25 @@ import * as os from 'os';
 import * as path from 'path';
 import { GamsDebugSession, splitParameters } from '../../src/debug/debugSession';
 
+// Reads the calls like GAMS: in reads of 255 bytes, one call per read; a call split over two reads is
+// recorded as "misaligned" (Studio 1.26.1 pads every packet to 255 bytes to keep the calls aligned).
+const READ_CALLS = String.raw`
+function onCalls(s, handle) {
+  let buf = Buffer.alloc(0);
+  s.on('data', (d) => {
+    buf = Buffer.concat([buf, d]);
+    while (buf.length >= 255) {
+      const read = buf.subarray(0, 255).toString('utf8'); buf = buf.subarray(255);
+      const call = read.replace(/\t+$/, '');
+      const ok = !call.includes('\t') && /^(addBP|delBP|run|stepLine|pause|writeGDX|invalidReply)(\n|$)/.test(call);
+      handle(ok ? call : 'misaligned:' + call);
+    }
+  });
+}
+`;
+
 const FAKE_GAMS = String.raw`#!/usr/bin/env node
-const net = require('net'); const fs = require('fs');
+const net = require('net'); const fs = require('fs');` + READ_CALLS + String.raw`
 const port = Number(process.argv.find((a) => /^DebugPort=/i.test(a)).split('=')[1]);
 const W = process.cwd();
 const calls = [];
@@ -22,21 +39,45 @@ const s = net.connect(port, '127.0.0.1', () => {
   ];
   for (const c of chunks) s.write(c.split('/work').join(W));
 });
-let bps = []; let buf = ''; let runs = 0;
-s.setEncoding('utf8');
-s.on('data', (d) => {
-  buf += d;
-  let i;
-  while ((i = buf.indexOf('\t')) >= 0) {
-    const call = buf.slice(0, i); buf = buf.slice(i + 1);
-    calls.push(call);
-    const [kw, arg] = call.split('\n');
-    if (kw === 'addBP') bps.push(...arg.split('|').map(Number));
-    if (kw === 'run' && runs++ === 0) s.write('paused\n' + Math.min(...bps) + '\n\0');
-    else if (kw === 'run') { fs.writeFileSync(W + '/calls.json', JSON.stringify(calls)); s.end(); setTimeout(() => process.exit(0), 50); }
-    if (kw === 'stepLine') s.write('paused\n19\n\0');
-    if (kw === 'writeGDX') { fs.writeFileSync(arg, 'gdx'); s.write('gdxReady\n' + arg + '\n\0'); }
+let bps = []; let runs = 0;
+onCalls(s, (call) => {
+  calls.push(call);
+  const [kw, arg] = call.split('\n');
+  if (kw === 'addBP') bps.push(...arg.split('|').map(Number));
+  if (kw === 'run' && runs++ === 0) s.write('paused\n' + Math.min(...bps) + '\n\0');
+  else if (kw === 'run') { fs.writeFileSync(W + '/calls.json', JSON.stringify(calls)); s.end(); setTimeout(() => process.exit(0), 50); }
+  if (kw === 'stepLine') s.write('paused\n19\n\0');
+  if (kw === 'writeGDX') { fs.writeFileSync(arg, 'gdx'); s.write('gdxReady\n' + arg + '\n\0'); }
+});
+`;
+
+// A model where every line is executable (contLN = 10000 + line); pauses at every breakpoint in order.
+const FAKE_GAMS_MANY = String.raw`#!/usr/bin/env node
+const net = require('net'); const fs = require('fs');` + READ_CALLS + String.raw`
+const port = Number(process.argv.find((a) => /^DebugPort=/i.test(a)).split('=')[1]);
+const W = process.cwd();
+const model = process.argv[2];
+const n = fs.readFileSync(model, 'utf8').split('\n').length - 1;
+const calls = []; const bps = new Set(); const hits = []; let at = 0;
+const s = net.connect(port, '127.0.0.1', () => {
+  const pairs = Array.from({ length: n }, (_, i) => (i + 1) + '=' + (10001 + i));
+  s.write('features\n1\n\0');
+  for (let i = 0; i < pairs.length; i += 20) s.write((i ? '' : 'linesMap\n' + model) + '|' + pairs.slice(i, i + 20).join('|') + '\n\0');
+  s.write('linesMapDone\n\0');
+});
+onCalls(s, (call) => {
+  calls.push(call);
+  const [kw, arg] = call.split('\n');
+  if (kw === 'addBP') for (const b of arg.split('|')) bps.add(Number(b));
+  if (kw === 'writeGDX') { fs.writeFileSync(arg, 'gdx'); s.write('gdxReady\n' + arg + '\n\0'); }
+  if (kw !== 'run') return;
+  const c = [...bps].filter((b) => b > at).sort((a, b) => a - b)[0];
+  if (c === undefined) {
+    fs.writeFileSync(W + '/calls.json', JSON.stringify({ calls, hits })); s.end(); setTimeout(() => process.exit(0), 50);
+    return;
   }
+  at = c; hits.push(c);
+  s.write('paused\n' + c + '\n\0');
 });
 `;
 
@@ -138,6 +179,54 @@ describe('GamsDebugSession with a replaying fake GAMS', function () {
     // the temp GDX is removed after the session (MainWindow::stopDebugServer)
     await new Promise((r) => setTimeout(r, 400));
     assert.ok(!fs.existsSync(snap.body.gdx));
+  });
+
+  it('sends many breakpoints in aligned 255 byte packets and stops at each of them', async () => {
+    // Studio 1.26.1: "Fixed GAMS hanging or exiting unexpectedly when debugging with many breakpoints"
+    const manyDir = path.join(dir, 'a long directory name to make the paths in the calls longer '.repeat(2).trim());
+    const manySys = path.join(dir, 'sysmany');
+    fs.mkdirSync(manyDir);
+    fs.mkdirSync(manySys);
+    fs.writeFileSync(path.join(manySys, 'gams'), FAKE_GAMS_MANY, { mode: 0o755 });
+    const program = path.join(manyDir, 'many.gms');
+    fs.writeFileSync(program, 'x = x + 1;\n'.repeat(400));
+    const msgs: Msg[] = [];
+    const waiters: [(m: Msg) => boolean, (m: Msg) => void][] = [];
+    let stops = 0;
+    const session = new GamsDebugSession((m) => {
+      msgs.push(m as Msg);
+      for (let i = 0; i < waiters.length; i++) if (waiters[i][0](m as Msg)) waiters.splice(i--, 1)[0][1](m as Msg);
+      if ((m as Msg).event === 'stopped' && (m as Msg).body.reason === 'breakpoint') {
+        stops++;
+        void req('continue', { threadId: 1 });
+      }
+    }, {});
+    const wait = (pred: (m: Msg) => boolean): Promise<Msg> => new Promise((r) => waiters.push([pred, r]));
+    let seq = 1;
+    const req = (command: string, args?: unknown): Promise<Msg> => {
+      const s = seq++;
+      const p = wait((m) => m.type === 'response' && m.request_seq === s);
+      session.handleMessage({ seq: s, type: 'request', command, arguments: args } as { type: string });
+      return p;
+    };
+    await req('initialize', { adapterID: 'gams' });
+    const initialized = wait((m) => m.event === 'initialized');
+    assert.ok((await req('launch', { program, sysdir: manySys })).success);
+    await initialized;
+    const lines = Array.from({ length: 150 }, (_, i) => 2 + i * 2);
+    const bp = await req('setBreakpoints', { source: { path: program }, breakpoints: lines.map((line) => ({ line })) });
+    assert.ok(bp.body.breakpoints.every((b: any) => b.verified));
+    const terminated = wait((m) => m.event === 'terminated');
+    await req('configurationDone');
+    await terminated;
+
+    const { calls, hits }: { calls: string[]; hits: number[] } = JSON.parse(fs.readFileSync(path.join(manyDir, 'calls.json'), 'utf8'));
+    assert.deepStrictEqual(calls.filter((c) => c.startsWith('misaligned')), []);
+    const addBP = calls.filter((c) => c.startsWith('addBP\n'));
+    assert.ok(addBP.length > 1, 'the breakpoints need several packets');
+    assert.ok(addBP.every((c) => c.split('\n').length === 2), 'one data line per addBP');
+    assert.deepStrictEqual(hits, lines.map((l) => 10000 + l));
+    assert.strictEqual(stops, lines.length);
   });
 
   it('splits a parameter string', () => {

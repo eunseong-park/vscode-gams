@@ -15,6 +15,7 @@
 - Model Library: a missing or broken library file no longer hides the other libraries (their errors are collected in the "GAMS Model Library" output), and the GAMS test library is no longer offered.
 
 ### Fixed
+- Debugger: GAMS could hang or quit during a debug session with many breakpoints. Every call to GAMS is now sent as one fixed-size 255-byte packet, and long breakpoint lists go out as separate calls (as in GAMS Studio 1.26.1). Debug and profile runs also honor the output locations in `gamsconfig.yaml`.
 - Syntax highlighting (from GAMS Studio 1.26.1): a missing `;` at the end of a statement no longer spoils the highlighting of the next statement when it starts with a statement keyword (declarations, `solve`, `option`, `put`, `display`, `loop`, ...), where GAMS allows leaving the `;` out.
 - Syntax highlighting: unquoted descriptions that start with `(` or `[` after a symbol's domain (e.g. `Parameter c(i) (cost in $) / ... /`) are shown as descriptions, and their brackets are no longer colored.
 - Syntax highlighting: positional parameters such as `%1` or `%12` (arguments in `$batInclude` files) are highlighted like `%name%` parameters.

@@ -23,6 +23,8 @@ import { ComServer } from './comServer';
 import { ContinuousLineData } from './continuousLineData';
 import { ComFeature } from './protocol';
 import type { Breakpoint, Event, Request, Response, Scope, StackFrame, Variable } from './dap';
+import { gamsConfigDirs, readConfigParameters } from '../options/gamsConfig';
+import { readGamsVersion } from '../installations';
 
 export interface GamsLaunchArguments {
   program: string;
@@ -293,7 +295,7 @@ export class GamsDebugSession {
       // pexgroupnode.cpp analyzeParameters: DebugPort is the last Studio default parameter
       extra.push(`DebugPort=${this.server.port}`);
     }
-    const { args, refPath, paths } = withReference(buildGamsArgs(program, [...extra, ...user], false), program, this.workDir);
+    const { args, refPath, paths } = withReference(buildGamsArgs(program, [...extra, ...user], false), program, this.workDir, readConfigParameters(gamsConfigDirs(a.sysdir), readGamsVersion(a.sysdir)));
     this.startProcess(a.sysdir, args, refPath, paths.lst ?? '');
     this.respond(req);
     if (a.noDebug) {

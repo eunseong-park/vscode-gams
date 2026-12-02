@@ -4,7 +4,7 @@
 import * as assert from 'assert';
 import { ContinuousLineData } from '../../src/debug/continuousLineData';
 import { formatMemory, formatTime, Profiler } from '../../src/debug/profiler';
-import { ComFeature, encodeCall, GamsComParser, IncludeLine, INT_MAX, ProfileEntry } from '../../src/debug/protocol';
+import { ComFeature, DATA_LINE_OVERHEAD, encodeCall, GamsComParser, IncludeLine, INT_MAX, MAX_BP_ARG, MAX_PACKET_LENGTH, packetCall, ProfileEntry, splitBpArgs } from '../../src/debug/protocol';
 
 /** mini.gms, DebugPort: socket chunks as received */
 const TRNSPORT_DEBUG = [
@@ -156,26 +156,94 @@ describe('GAMScom protocol parser (real transcripts)', () => {
 
   it('answers unparsable replies with invalidReply', () => {
     const c = parse(['paused\nabc\n\u0000', 'bogus\n\u0000']);
-    assert.deepStrictEqual(c.replies, ['invalidReply\npaused\nabc\n\t', 'invalidReply\nbogus\n\t']);
+    assert.deepStrictEqual(c.replies.map(packetCall), ['invalidReply\npaused\nabc\n', 'invalidReply\nbogus\n']);
     assert.strictEqual(c.paused.length, 0);
   });
 
-  it('encodes calls like Server::callProcedure (TAB terminated, split below 255 chars)', () => {
-    assert.deepStrictEqual(encodeCall('run'), ['run\t']);
-    assert.deepStrictEqual(encodeCall('addBP', ['43|64']), ['addBP\n43|64\t']);
-    assert.deepStrictEqual(encodeCall('delBP'), ['delBP\t']);
-    assert.deepStrictEqual(encodeCall('writeGDX', ['/work/temp3563.gdx']), ['writeGDX\n/work/temp3563.gdx\t']);
+  it('encodes calls like Server::callProcedure (packets padded with TABs to 255 bytes)', () => {
+    const one = (kw: Parameters<typeof encodeCall>[0], args?: string[]): string[] => encodeCall(kw, args).map(packetCall);
+    assert.deepStrictEqual(one('run'), ['run']);
+    assert.deepStrictEqual(one('addBP', ['43|64']), ['addBP\n43|64']);
+    assert.deepStrictEqual(one('delBP'), ['delBP']);
+    assert.deepStrictEqual(one('writeGDX', ['/work/temp3563.gdx']), ['writeGDX\n/work/temp3563.gdx']);
+    assert.deepStrictEqual(encodeCall('run'), ['run' + '\t'.repeat(252)]);
     const many = Array.from({ length: 60 }, (_, i) => String(1000 + i));
     const packets = encodeCall('addBP', many);
     assert.ok(packets.length > 1);
     for (const p of packets) {
-      assert.ok(p.length - 1 < 255, `packet length ${p.length}`);
+      assert.strictEqual(Buffer.byteLength(p), MAX_PACKET_LENGTH);
       assert.ok(p.startsWith('addBP\n') && p.endsWith('\t'));
     }
-    assert.deepStrictEqual(packets.flatMap((p) => p.slice(0, -1).split('\n').slice(1)), many);
+    assert.deepStrictEqual(packets.flatMap((p) => packetCall(p).split('\n').slice(1)), many);
     const logs: string[] = [];
-    assert.deepStrictEqual(encodeCall('addBP', ['x'.repeat(300)], (m) => logs.push(m)), []); // Studio would send a bare addBP
+    assert.deepStrictEqual(encodeCall('addBP', ['x'.repeat(300)], (m) => logs.push(m)), []);
     assert.strictEqual(logs.length, 1);
+  });
+
+  it('fills a packet up to 254 bytes of call and at least one TAB', () => {
+    const fit = 'x'.repeat(MAX_PACKET_LENGTH - DATA_LINE_OVERHEAD - 'addBP'.length); // 248
+    assert.deepStrictEqual(encodeCall('addBP', [fit]), ['addBP\n' + fit + '\t']);
+    const logs: string[] = [];
+    assert.deepStrictEqual(encodeCall('addBP', [fit + 'x'], (m) => logs.push(m)), []);
+    assert.match(logs[0], /Call line too long\. Can't send more than 255 bytes/);
+    // two data lines that fit exactly: 5 + (1 + 123) + (1 + 123) = 253
+    const a = 'a'.repeat(123);
+    assert.deepStrictEqual(encodeCall('addBP', [a, a]).map(packetCall), [`addBP\n${a}\n${a}`]);
+    assert.deepStrictEqual(encodeCall('addBP', [a, a + 'aa']).map(packetCall), [`addBP\n${a}`, `addBP\n${a}aa`]);
+  });
+
+  it('counts UTF-8 bytes, not characters', () => {
+    const p = '/w/' + '\u00e4'.repeat(120) + '.gdx'; // 127 chars, 247 bytes
+    const packets = encodeCall('writeGDX', [p]);
+    assert.strictEqual(packets.length, 0, 'writeGDX + 247 bytes + overhead exceeds the packet');
+    const q = '/w/' + '\u00e4'.repeat(100) + '.gdx'; // 207 bytes
+    const [packet] = encodeCall('writeGDX', [q]);
+    assert.strictEqual(Buffer.byteLength(packet), MAX_PACKET_LENGTH);
+    assert.strictEqual(packetCall(packet), 'writeGDX\n' + q);
+  });
+
+  it('stops at an argument that can never fit, keeping the packets before it', () => {
+    const logs: string[] = [];
+    const packets = encodeCall('addBP', ['1', 'y'.repeat(260), '2'], (m) => logs.push(m));
+    assert.deepStrictEqual(packets.map(packetCall), ['addBP\n1']);
+    assert.strictEqual(logs.length, 1);
+  });
+
+  it('packets written in a row stay aligned with 255 byte reads', () => {
+    const lines = Array.from({ length: 150 }, (_, i) => 10000 + i * 3);
+    const stream = [
+      ...splitBpArgs(lines).flatMap((part) => encodeCall('addBP', [part])),
+      ...encodeCall('delBP', ['10003']),
+      ...encodeCall('run'),
+    ].join('');
+    const buf = Buffer.from(stream, 'utf8');
+    assert.strictEqual(buf.length % MAX_PACKET_LENGTH, 0);
+    const calls: string[] = [];
+    for (let i = 0; i < buf.length; i += MAX_PACKET_LENGTH) {
+      const read = buf.subarray(i, i + MAX_PACKET_LENGTH).toString('utf8');
+      assert.ok(read.endsWith('\t'), 'every read ends a call');
+      assert.strictEqual(read.split('\t').filter((c) => c.length > 0).length, 1, 'one call per read');
+      calls.push(packetCall(read));
+    }
+    assert.strictEqual(calls.at(-1), 'run');
+    assert.strictEqual(calls.at(-2), 'delBP\n10003');
+    const bpCalls = calls.slice(0, -2);
+    assert.ok(bpCalls.length > 1);
+    for (const c of bpCalls) assert.strictEqual(c.split('\n').length, 2, 'addBP has a single data line');
+    assert.deepStrictEqual(bpCalls.map((c) => c.split('\n')[1]).join('|').split('|').map(Number), lines);
+  });
+
+  it('splits breakpoints like Server::toBpStrings', () => {
+    assert.deepStrictEqual(splitBpArgs([]), []);
+    assert.deepStrictEqual(splitBpArgs([4, 64, 100]), ['4|64|100']);
+    assert.strictEqual(MAX_BP_ARG, 248);
+    assert.deepStrictEqual(splitBpArgs([1, 22, 333, 4444], 6), ['1|22', '333', '4444']);
+    assert.deepStrictEqual(splitBpArgs([123456789], 4), ['123456789']); // a single number is never split
+    const lines = Array.from({ length: 400 }, (_, i) => 100000 + i);
+    const parts = splitBpArgs(lines);
+    assert.ok(parts.every((p) => p.length <= MAX_BP_ARG));
+    assert.ok(parts.slice(0, -1).every((p, i) => p.length + 1 + parts[i + 1].split('|')[0].length > MAX_BP_ARG), 'parts are filled');
+    assert.deepStrictEqual(parts.join('|').split('|').map(Number), lines);
   });
 
   it('INT_MAX marks an include without return marker', () => {
