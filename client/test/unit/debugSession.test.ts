@@ -58,7 +58,7 @@ const port = Number(process.argv.find((a) => /^DebugPort=/i.test(a)).split('=')[
 const W = process.cwd();
 const model = process.argv[2];
 const n = fs.readFileSync(model, 'utf8').split('\n').length - 1;
-const calls = []; const bps = new Set(); const hits = []; let at = 0; let needGdx = false;
+const calls = []; const bps = new Set(); const hits = []; let at = 0; let needGdx = false; let gdxPending = false;
 const s = net.connect(port, '127.0.0.1', () => {
   const pairs = Array.from({ length: n }, (_, i) => (i + 1) + '=' + (10001 + i));
   s.write('features\n1\n\0');
@@ -69,10 +69,15 @@ onCalls(s, (call) => {
   calls.push(call);
   const [kw, arg] = call.split('\n');
   if (kw === 'addBP') for (const b of arg.split('|')) bps.add(Number(b));
-  if (kw === 'writeGDX') { needGdx = false; fs.writeFileSync(arg, 'gdx'); s.write('gdxReady\n' + arg + '\n\0'); }
+  if (kw === 'writeGDX') {
+    needGdx = false; gdxPending = true;
+    // some answers come late: GAMS 49 on Windows hung when a run arrived before it answered
+    setTimeout(() => { fs.writeFileSync(arg, 'gdx'); gdxPending = false; s.write('gdxReady\n' + arg + '\n\0'); }, hits.length % 15 ? 0 : 50);
+  }
   if (kw !== 'run') return;
   // Studio requests the snapshot of every pause before it continues (real GAMS hung on a run without it)
   if (needGdx) calls.push('run before writeGDX');
+  if (gdxPending) calls.push('run before gdxReady');
   needGdx = true;
   const c = [...bps].filter((b) => b > at).sort((a, b) => a - b)[0];
   if (c === undefined) {
@@ -224,7 +229,7 @@ describe('GamsDebugSession with a replaying fake GAMS', function () {
     await terminated;
 
     const { calls, hits }: { calls: string[]; hits: number[] } = JSON.parse(fs.readFileSync(path.join(manyDir, 'calls.json'), 'utf8'));
-    assert.deepStrictEqual(calls.filter((c) => c.startsWith('misaligned') || c === 'run before writeGDX'), []);
+    assert.deepStrictEqual(calls.filter((c) => c.startsWith('misaligned') || c === 'run before writeGDX' || c === 'run before gdxReady'), []);
     const addBP = calls.filter((c) => c.startsWith('addBP\n'));
     assert.ok(addBP.length > 1, 'the breakpoints need several packets');
     assert.ok(addBP.every((c) => c.split('\n').length === 2), 'one data line per addBP');

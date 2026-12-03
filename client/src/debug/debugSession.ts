@@ -128,8 +128,12 @@ export class GamsDebugSession {
    * Calls that must reach GAMS in order: the writeGDX of a pause (sent after the language server released the
    * temp GDX) and the run/stepLine that ends the pause. Studio sends writeGDX at once in gotoPaused, so a run never
    * follows a pause without it; GAMS 54.6 was seen to hang (and its launcher to abort) on a run straight after a pause.
+   * The writeGDX item stays in the queue until gdxReady (or the snapshot timeout): GAMS 49 on Windows was seen to
+   * drop both calls, and hang, when the run arrived within a millisecond of the writeGDX.
    */
   private callQueue: Promise<void> = Promise.resolve();
+  /** ends the queued writeGDX call: gdxReady arrived, the snapshot timed out, or the session ended */
+  private gdxArrived?: () => void;
   private symbolsCache?: GdxSymbolInfo[];
   private maxRecords = 100;
   private workDir = '';
@@ -413,7 +417,16 @@ export class GamsDebugSession {
       });
       ++this.pauseGen;
       // always sent, also when the user resumes meanwhile: the run/stepLine waits in the queue behind it
-      this.enqueue(() => this.release(gdx).then(() => this.server?.sendWriteGdx(gdx)));
+      const timeoutMs = this.hooks.gdxTimeoutMs ?? 10000;
+      this.enqueue(() => this.release(gdx).then(() => new Promise<void>((done) => {
+        if (this.terminated || !this.server) return done();
+        this.gdxArrived = done;
+        this.server.sendWriteGdx(gdx);
+        setTimeout(() => {
+          if (this.gdxArrived === done) this.gdxArrived = undefined;
+          done();
+        }, timeoutMs).unref?.();
+      })));
     } else {
       this.gdxPromise = Promise.resolve(undefined);
     }
@@ -421,6 +434,9 @@ export class GamsDebugSession {
   }
 
   private onGdxReady(file: string): void {
+    const arrived = this.gdxArrived;
+    this.gdxArrived = undefined;
+    arrived?.();
     this.gdxFile = file;
     this.symbolsCache = undefined;
     const r = this.gdxResolve;
@@ -630,6 +646,9 @@ export class GamsDebugSession {
       });
     }
     this.gdxResolve?.(undefined);
+    const arrived = this.gdxArrived;
+    this.gdxArrived = undefined;
+    arrived?.();
     if (exitCode !== undefined) this.event('exited', { exitCode });
     this.event('terminated');
   }
