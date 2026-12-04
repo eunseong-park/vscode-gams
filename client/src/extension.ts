@@ -8,6 +8,7 @@ import type { LanguageClient } from 'vscode-languageclient/node';
 import { GdxEditorProvider } from './views/gdx/provider';
 import { registerGdxCompare } from './views/gdxCompare/provider';
 import { promptParameters } from './options/runWithOptions';
+import { registerRunToggles } from './options/runToggles';
 import { openModelLibrary } from './modellib/modelLibrary';
 import { clearOptionCache } from './options/optionDefs';
 import { registerSymbolsView } from './views/symbols';
@@ -24,6 +25,7 @@ import { registerBracketColors } from './edit/bracketColors';
 import { registerParentheses } from './edit/parentheses';
 import { registerSnippets } from './edit/snippets';
 import { registerLstOutlineRefresh } from './edit/lstOutline';
+import { registerListingView } from './views/lst';
 import { openInStudio } from './studio/openInStudio';
 import { registerLegacy, runWithLegacy } from './legacy/legacyVscode';
 import { registerGamsTasks } from './tasks/gamsTasks';
@@ -55,13 +57,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     registerGamsTasks(runner),
     vscode.commands.registerCommand('gams.compile', () => runner.run(true)),
     vscode.commands.registerCommand('gams.runWithOptions', async () => {
-      const params = await promptParameters(context.workspaceState, 'GAMS: Run with parameters');
-      if (params) await runner.run(false, params);
+      const r = await promptParameters(context.workspaceState, 'GAMS: Run with parameters');
+      if (!r) return;
+      // Studio on_actionRunWithSelected: profiling (comMode profiler) is only a Run with ... feature
+      if (r.profile) await vscode.commands.executeCommand('gams.profile', r.params);
+      else await runner.run(false, r.params);
     }),
     vscode.commands.registerCommand('gams.compileWithOptions', async () => {
-      const params = await promptParameters(context.workspaceState, 'GAMS: Compile with parameters');
-      if (params) await runner.run(true, params);
+      const r = await promptParameters(context.workspaceState, 'GAMS: Compile with parameters');
+      if (r) await runner.run(true, r.params);
     }),
+    ...registerRunToggles(),
     vscode.commands.registerCommand('gams.openModelLibrary', () => openModelLibrary()),
     registerNeos(context, runner),
     registerContextHelp(context.globalState),
@@ -71,6 +77,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     registerBracketColors(() => lsp.getLanguageClient()),
     registerSnippets(),
     registerLstOutlineRefresh(),
+    registerListingView(),
     vscode.commands.registerCommand('gams.openInStudio', (uri?: vscode.Uri) => openInStudio(uri)),
     vscode.commands.registerCommand('gams.interrupt', () => runner.interrupt()),
     vscode.commands.registerCommand('gams.stop', () => runner.stop()),

@@ -17,8 +17,16 @@ Press `F10` (run) or `Shift+F10` (compile). A box opens.
 
 - Type parameters such as `lo=3 reslim=60 --myflag=1`. Suggestions and checks come from the GAMS option list.
 - Press Enter to start.
-- Select a toggle to switch it: **Create GDX**, **Create reference file**, **Profiling** (not for compile). The extension remembers your choice.
+- Select a toggle to switch it: **Create GDX**, **Create reference file**, **Profiling** (not for compile). **Create GDX** and **Profiling** are the settings `gams.run.createGdx` and `gams.run.profiling`.
 - The box starts with your last entry. Clear it to see your last 20 entries, and pick one to reuse it.
+
+## What is in the run menu?
+
+The arrow next to the play button lists, like GAMS Studio: Run, Compile, Run with Debugger, Step Start with Debugger; Run with..., Compile with..., **GDX Creation**, **Profiling**; Run on NEOS; Interrupt and Stop (only while GAMS runs); Show Listing File.
+
+- **GDX Creation** and **Profiling** show a check mark when on. They change only **Run with...** and **Compile with...**: `GDX=default` is added when you give no `gdx` parameter, and with Profiling on, **Run with...** runs with the profiler. Plain **Run** and **Compile** are not changed.
+- GAMS Studio also has "Create RF". Every run here already writes a reference file, so there is no such toggle in the menu.
+- `F11` runs with the debugger and `Shift+F11` steps (on macOS `Ctrl+F11` and `Shift+F11`). They work in GAMS files while you are not debugging and replace full screen (`F11`) there. `F12` and `Shift+F12` stay Go to Definition and Go to References, so Interrupt and Stop have no key.
 
 For parameters on every run, use the setting `gams.defaultParameters`. Example: `["lo=3", "--scenario=base"]`.
 
@@ -36,7 +44,9 @@ Compile and execution errors appear in the **Problems** panel (`Ctrl+Shift+M`) a
 
 The listing (`.lst`) is not opened by itself. Click the listing link in the log. Or run **GAMS: Show Listing File** to open `<name>.lst` of the current file. To open it after every run, set `gams.openListingAfterRun` to true.
 
-In a listing, the **Outline** shows sections such as Equation Listing, Solution Report and Display. Line numbers in the compilation part are links back to your `.gms` file.
+In a listing, the **GAMS Listing** view in the Explorer shows its sections, as in the left part of a GAMS Studio listing tab: Equation Listing, Solution Report, and groups such as Equation, SolVAR and Display. Click a section to jump to its line. When you move the cursor in the listing, the view selects the section you are in. The view appears while a listing is the active editor and opens by itself the first time a listing is shown (`gams.listing.showSectionsOnOpen`). You can drag it elsewhere, for example to the Secondary Side Bar. The **Outline** and the breadcrumbs show the same sections. Line numbers in the compilation part are links back to your `.gms` file.
+
+The sections come from the `.lxi` file that GAMS writes next to the listing when it runs with `ide=1`. Runs started from this extension do that. A listing from another run has no sections.
 
 ![Listing outline](images/listing-outline.png)
 

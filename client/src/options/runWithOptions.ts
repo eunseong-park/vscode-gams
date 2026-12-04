@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { complete, normalize, OptionIndex, tokenize, validate } from './commandLine';
 import { getOptionIndex } from './optionDefs';
 import { flagsFromBits, flagsToBits, withRunFlags } from './runFlags';
+import { readRunToggles, writeRunToggle } from './runToggles';
 
 const FLAGS_KEY = 'gams.runFlags';
 
@@ -21,10 +22,14 @@ interface Item extends vscode.QuickPickItem {
  * QuickPick with completion from optgams.def (names, synonyms, enum values) and validation
  * (OptionTokenizer::format). Resolves to the parameters (`key=value` list) or undefined when cancelled.
  */
-export async function promptParameters(state: vscode.Memento, title: string): Promise<string[] | undefined> {
+export interface PromptResult { params: string[]; profile: boolean }
+
+export async function promptParameters(state: vscode.Memento, title: string): Promise<PromptResult | undefined> {
   const compile = /compile/i.test(title);
-  // GDX / reference / profiling flags are toggle entries of the same QuickPick (remembered); Enter runs at once
-  const flags = flagsFromBits(state.get<number>(FLAGS_KEY, 0));
+  // GDX / profiling flags are the settings gams.run.createGdx / gams.run.profiling (also toggled in the run menu),
+  // the reference file flag is remembered here. All are toggle entries of the same QuickPick; Enter runs at once.
+  const tg = readRunToggles();
+  const flags = { gdx: tg.createGdx, ref: flagsFromBits(state.get<number>(FLAGS_KEY, 0)).ref, profile: tg.profiling };
   const runSel = { gdx: flags.gdx, ref: flags.ref, profile: compile ? false : flags.profile };
   const index: OptionIndex | undefined = await getOptionIndex('optgams.def');
   const history = state.get<string[]>(HISTORY_KEY, []);
@@ -86,7 +91,7 @@ export async function promptParameters(state: vscode.Memento, title: string): Pr
   qp.onDidChangeValue(refresh);
   refresh();
 
-  return new Promise<string[] | undefined>((resolve) => {
+  return new Promise<PromptResult | undefined>((resolve) => {
     qp.onDidAccept(() => {
       const sel = qp.selectedItems[0] ?? qp.activeItems[0];
       if (sel?.action === 'toggle' && sel.flag) {
@@ -108,8 +113,10 @@ export async function promptParameters(state: vscode.Memento, title: string): Pr
       if (text) {
         void state.update(HISTORY_KEY, [text, ...history.filter((h) => h !== text)].slice(0, MAX_HISTORY));
       }
-      void state.update(FLAGS_KEY, flagsToBits(compile ? { ...runSel, profile: flags.profile } : runSel));
-      resolve(withRunFlags(params, runSel, compile));
+      void state.update(FLAGS_KEY, flagsToBits({ gdx: false, ref: runSel.ref, profile: false }));
+      void writeRunToggle('createGdx', runSel.gdx);
+      if (!compile) void writeRunToggle('profiling', runSel.profile);
+      resolve({ params: withRunFlags(params, { ...runSel, profile: false }, compile), profile: runSel.profile });
       qp.dispose();
     });
     qp.onDidHide(() => resolve(undefined));

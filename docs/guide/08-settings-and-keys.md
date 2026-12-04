@@ -12,6 +12,7 @@ Press `Ctrl+,` and type the name of the setting in the search box. Or edit `sett
 | `gams.defaultParameters` | `[]` | GAMS parameters added to every run, for example `lo=3`. One entry may hold several parameters. |
 | `gams.showLogOnRun` | `true` | Open the GAMS Log when a run starts. |
 | `gams.openListingAfterRun` | `false` | Open the listing file (`.lst`) after a run. |
+| `gams.listing.showSectionsOnOpen` | `true` | Show the **GAMS Listing** view (sections of the listing) when a listing opens. The cursor stays in the editor. |
 | `gams.editor.openLocation` | `beside` | Where the log and listing open: `beside`, `active` or a group number `1` to `9`. |
 | `gams.editor.preserveFocus` | `true` | Keep the cursor in your editor when the log or listing opens. |
 | `gams.log.maxLines` | `50000` | Longest log kept in the window. The full log goes to a `.log` file. `0` means no limit. |
@@ -66,6 +67,8 @@ On macOS use `Cmd` for `Ctrl` in the comment, bracket and section keys.
 | `Shift+F9` | Compile | GAMS file, not while debugging |
 | `F10` | Run with Parameters | GAMS file, not while debugging |
 | `Shift+F10` | Compile with Parameters | GAMS file, not while debugging |
+| `F11` | Run with Debugger (`Ctrl+F11` on macOS) | GAMS file, not while debugging |
+| `Shift+F11` | Step Start with Debugger | GAMS file, not while debugging |
 | `F1` | Help for Word at Cursor | GAMS, option and listing files, if `gams.help.f1` is on |
 | `Ctrl+/` | Toggle Line Comment (column 1) | GAMS file |
 | `Ctrl+K Ctrl+C` | Add Line Comment | GAMS file |
@@ -78,7 +81,7 @@ On macOS use `Cmd` for `Ctrl` in the comment, bracket and section keys.
 
 ## How do I get a VS Code key back?
 
-The keys above replace these VS Code keys in GAMS files: `F9` (breakpoint), `Shift+F9` (inline breakpoint), `F10` (step over), `Shift+F10` (context menu), `F1` (Command Palette), `Ctrl+/`, `Ctrl+K Ctrl+C`, `Ctrl+K Ctrl+U`, `Shift+Alt+A` (comments), `Ctrl+B` (sidebar) and `Ctrl+Shift+R` (refactor).
+The keys above replace these VS Code keys in GAMS files: `F9` (breakpoint), `Shift+F9` (inline breakpoint), `F10` (step over), `Shift+F10` (context menu), `F11` (full screen), `F1` (Command Palette), `Ctrl+/`, `Ctrl+K Ctrl+C`, `Ctrl+K Ctrl+U`, `Shift+Alt+A` (comments), `Ctrl+B` (sidebar) and `Ctrl+Shift+R` (refactor).
 
 - `F1`: set `gams.help.f1` to false.
 - `Ctrl+B`: set `gams.editor.studioParentheses` to false.

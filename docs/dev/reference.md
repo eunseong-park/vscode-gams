@@ -28,7 +28,7 @@ The extension is a TypeScript client plus a Rust language server (`gams-lsp`) in
 - Model library browser (`GAMS: Open Model Library`).
 - Debugger (`gams` debug type, Step Debugger) and profiler.
 
-Keybindings (when editing GAMS files): F9 Run, Shift+F9 Compile, F10 Run with Parameters, Shift+F10 Compile with Parameters (these four are inactive while debugging so VS Code's debugger keeps F9 toggle breakpoint, F10 step over, Shift+F9 inline breakpoint and Shift+F10 context menu; GAMS Studio's own debugger uses F11 / Shift+F11, which this extension does not bind), Ctrl+/ (Cmd+/ on macOS) Toggle Line Comment, Ctrl+K Ctrl+C / Ctrl+K Ctrl+U Add / Remove Line Comment, Shift+Alt+A Toggle Block Comment, Ctrl+Shift+R Insert New Section.
+Keybindings (when editing GAMS files): F9 Run, Shift+F9 Compile, F10 Run with Parameters, Shift+F10 Compile with Parameters (these four are inactive while debugging so VS Code's debugger keeps F9 toggle breakpoint, F10 step over, Shift+F9 inline breakpoint and Shift+F10 context menu; F11 / Shift+F11 run / step the debugger as in GAMS Studio (Ctrl+F11 on macOS), also only outside debug sessions), Ctrl+/ (Cmd+/ on macOS) Toggle Line Comment, Ctrl+K Ctrl+C / Ctrl+K Ctrl+U Add / Remove Line Comment, Shift+Alt+A Toggle Block Comment, Ctrl+Shift+R Insert New Section.
 
 Keybindings that replace a VS Code default in GAMS editors, and how to get the default back (Keyboard Shortcuts, `Ctrl+K Ctrl+S`, search the command, "Remove Keybinding"; or add `{ "key": "...", "command": "-<command>" }` to `keybindings.json`):
 
@@ -86,7 +86,7 @@ Version 0.2.0 is a rebuild from scratch (same extension id, so VS Code updates i
   - `GAMS.idePath` / `GAMS.ideArguments` -> `gams.studio.path` / `gams.studio.arguments`
   - `GAMS.runProject`, `GAMS.runBatchPath`, `GAMS.projectLst`, `GAMS.projectGDX`, `GAMS.terminalCwd`, `GAMS.preserveFocus`, `GAMS.listingFileLocation`: not migrated, still supported (deprecated), see [Legacy 0.1.x settings](#legacy-01x-settings-and-gams-tasks).
 
-Commands (category "GAMS"): Run, Compile, Run/Compile with Parameters..., Interrupt, Stop, Show Log, Refresh/Filter/Clear Filter Symbols, GDX Diff..., Open Model Library, Run Debugger, Step Debugger, Open Snapshot in GDX Viewer, Run with Profiler, Show/Clear Profile.
+Commands (category "GAMS"): Run, Compile, Run/Compile with Parameters..., Interrupt, Stop, Show Log, Refresh/Filter/Clear Filter Symbols, GDX Diff..., Open Model Library, Run with Debugger, Step Start with Debugger, GDX Creation / Profiling toggles, Open Snapshot in GDX Viewer, Run with Profiler, Show/Clear Profile.
 
 Settings: `gams.sysdir`, `gams.defaultParameters`, `gams.serverPath`, `gams.showLogOnRun`, `gams.openListingAfterRun`, `gams.editor.openLocation`, `gams.editor.preserveFocus`, `gams.studioColors`, `gams.updateReferencesOnSave` (each save starts a compile that uses a license session; off by default), `gams.userModelLibraryDir`, `gams.modelLibraryTargetDir`, `gams.stopGracePeriod` (Stop sends the GAMS interrupt first and kills only after this many seconds, default 10, so network-license sessions close cleanly; Stop twice kills at once; 0 = immediate kill like Studio).
 

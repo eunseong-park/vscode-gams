@@ -10,8 +10,8 @@ Both features run GAMS, so you need GAMS and a license. They take the same first
 
 You can also use the Command Palette:
 
-- **GAMS: Run Debugger** runs until the first breakpoint.
-- **GAMS: Step Debugger** stops at the first executable line.
+- **GAMS: Run with Debugger** (`F11`) runs until the first breakpoint.
+- **GAMS: Step Start with Debugger** (`Shift+F11`) stops at the first executable line.
 
 GAMS pauses at your breakpoint. The line is marked. Use the debug toolbar at the top:
 
@@ -51,7 +51,7 @@ Open **Run > Add Configuration...** and choose **GAMS: Debug**. This creates `.v
 - `program`: the `.gms` file. Default `${file}`.
 - `parameters`: extra GAMS parameters.
 - `cwd`: working folder. Default is the folder of the main file.
-- `stopOnEntry`: stop at the first line, like **Step Debugger**.
+- `stopOnEntry`: stop at the first line, like **Step Start with Debugger**.
 - `maxRecords`: records shown per symbol in the Variables view. Default 100.
 
 ## How do I find slow statements?

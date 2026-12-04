@@ -16,7 +16,7 @@ Edit, run, debug and inspect GAMS models in Visual Studio Code. Includes a GDX v
 - `F1` opens the GAMS documentation for the word at the cursor.
 
 **Running** ([guide](docs/guide/03-running.md), [debugging](docs/guide/04-debugging-profiling.md))
-- Run, compile and stop. Clickable log, errors in the Problems panel, listing outline.
+- Run, compile and stop. Clickable log, errors in the Problems panel, listing sections in the **GAMS Listing** view.
 - Main files, optional Studio projects (`.gsp`), VS Code tasks, debugger and profiler.
 
 **Data** ([guide](docs/guide/05-gdx.md))
@@ -53,6 +53,7 @@ Open the Extensions view (`Ctrl+Shift+X`), search for "GAMS" and click **Install
 | --- | --- |
 | `F9` / `Shift+F9` | Run / Compile |
 | `F10` / `Shift+F10` | Run / Compile with parameters |
+| `F11` / `Shift+F11` | Run / step start with the debugger |
 | `F5` | Start the debugger (VS Code key) |
 | `F1` | Help for the word at the cursor |
 | `Ctrl+/` | Comment or uncomment lines (column 1) |
@@ -61,9 +62,9 @@ Open the Extensions view (`Ctrl+Shift+X`), search for "GAMS" and click **Install
 | `Ctrl+B` | Jump to the matching bracket |
 | `Ctrl+Shift+R` | Insert a new section header |
 
-On macOS use `Cmd` for `Ctrl`. `F9`, `Shift+F9`, `F10` and `Shift+F10` work in GAMS files and are off while you debug.
+On macOS use `Cmd` for `Ctrl`. `F9` to `F11` and `Shift+F9` to `Shift+F11` work in GAMS files and are off while you debug. The run menu (arrow next to the play button) follows GAMS Studio, with **GDX Creation** and **Profiling** toggles for Run with / Compile with.
 
-Some of these keys replace VS Code keys in GAMS files (`F9`, `F10`, `F1`, `Ctrl+/`, `Ctrl+B`, `Ctrl+Shift+R` and others). To get one back: set `gams.help.f1` to false for `F1`, set `gams.editor.studioParentheses` to false for `Ctrl+B`, or remove any key in Keyboard Shortcuts (`Ctrl+K Ctrl+S`). See [Settings and keys](docs/guide/08-settings-and-keys.md).
+Some of these keys replace VS Code keys in GAMS files (`F9`, `F10`, `F11`, `F1`, `Ctrl+/`, `Ctrl+B`, `Ctrl+Shift+R` and others). To get one back: set `gams.help.f1` to false for `F1`, set `gams.editor.studioParentheses` to false for `Ctrl+B`, or remove any key in Keyboard Shortcuts (`Ctrl+K Ctrl+S`). See [Settings and keys](docs/guide/08-settings-and-keys.md).
 
 ## Key settings
 

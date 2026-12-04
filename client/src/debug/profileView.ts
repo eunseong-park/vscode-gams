@@ -34,7 +34,7 @@ export class ProfileController implements vscode.Disposable {
     this.disposables.push(
       this.out,
       this.deco,
-      vscode.commands.registerCommand('gams.profile', () => this.profile()),
+      vscode.commands.registerCommand('gams.profile', (params?: string[]) => this.profile(Array.isArray(params) ? params : [])),
       vscode.commands.registerCommand('gams.profile.summary', () => this.showSummary()),
       vscode.commands.registerCommand('gams.profile.clear', () => this.clear()),
       vscode.window.onDidChangeVisibleTextEditors(() => this.decorateAll()),
@@ -48,7 +48,7 @@ export class ProfileController implements vscode.Disposable {
     this.disposables.forEach((d) => d.dispose());
   }
 
-  private async profile(): Promise<void> {
+  private async profile(extra: string[] = []): Promise<void> {
     if (this.run?.running || this.profiling) {
       void vscode.window.showWarningMessage('A GAMS profiling run is already active.');
       return;
@@ -57,14 +57,14 @@ export class ProfileController implements vscode.Disposable {
     this.profiling = true;
     const endBusy = beginBusy();
     try {
-      await this.profileInner();
+      await this.profileInner(extra);
     } finally {
       this.profiling = false;
       endBusy();
     }
   }
 
-  private async profileInner(): Promise<void> {
+  private async profileInner(extra: string[]): Promise<void> {
     const ed = vscode.window.activeTextEditor;
     if (!ed || !isGamsFile(ed.document)) {
       void vscode.window.showErrorMessage('Open a saved GAMS file (.gms) to profile.');
@@ -77,7 +77,7 @@ export class ProfileController implements vscode.Disposable {
     this.batch.reset();
     this.out.show(true);
     sharedDiagnostics().clear();
-    const run = new ProfileRun(prep.main, prep.sysdir, prep.params, {
+    const run = new ProfileRun(prep.main, prep.sysdir, [...prep.params, ...extra], {
       log: (t) => this.batch.add(t),
       data: () => this.scheduleDecorate(),
       refWritten: (gms, ref, t) => notifyRefUpdated(vscode.Uri.file(gms), ref, t),

@@ -312,6 +312,18 @@
         "category": "GAMS"
       },
       {
+        "command": "gams.toggleCreateGdx",
+        "title": "GDX Creation",
+        "category": "GAMS",
+        "toggled": "config.gams.run.createGdx"
+      },
+      {
+        "command": "gams.toggleProfiling",
+        "title": "Profiling",
+        "category": "GAMS",
+        "toggled": "config.gams.run.profiling"
+      },
+      {
         "command": "gams.interrupt",
         "title": "Interrupt",
         "category": "GAMS",
@@ -348,13 +360,13 @@
       },
       {
         "command": "gams.debug",
-        "title": "Run Debugger",
+        "title": "Run with Debugger",
         "category": "GAMS",
         "icon": "$(debug-alt)"
       },
       {
         "command": "gams.stepDebug",
-        "title": "Step Debugger",
+        "title": "Step Start with Debugger",
         "category": "GAMS",
         "icon": "$(debug-step-into)"
       },
@@ -488,6 +500,17 @@
         "when": "editorLangId =~ /^gams(-inc)?$/ && !inDebugMode"
       },
       {
+        "command": "gams.debug",
+        "key": "f11",
+        "mac": "ctrl+f11",
+        "when": "editorLangId =~ /^gams(-inc)?$/ && !inDebugMode"
+      },
+      {
+        "command": "gams.stepDebug",
+        "key": "shift+f11",
+        "when": "editorLangId =~ /^gams(-inc)?$/ && !inDebugMode"
+      },
+      {
         "command": "gams.contextHelp",
         "key": "f1",
         "when": "editorTextFocus && editorLangId =~ /^gams(-inc|-opt|-lst)?$/ && config.gams.help.f1"
@@ -589,6 +612,56 @@
           "command": "gams.compile",
           "when": "resourceLangId =~ /^gams(-inc)?$/",
           "group": "navigation@2"
+        },
+        {
+          "command": "gams.debug",
+          "when": "resourceLangId =~ /^gams(-inc)?$/",
+          "group": "navigation@3"
+        },
+        {
+          "command": "gams.stepDebug",
+          "when": "resourceLangId =~ /^gams(-inc)?$/",
+          "group": "navigation@4"
+        },
+        {
+          "command": "gams.runWithOptions",
+          "when": "resourceLangId =~ /^gams(-inc)?$/",
+          "group": "1_with@1"
+        },
+        {
+          "command": "gams.compileWithOptions",
+          "when": "resourceLangId =~ /^gams(-inc)?$/",
+          "group": "1_with@2"
+        },
+        {
+          "command": "gams.toggleCreateGdx",
+          "when": "resourceLangId =~ /^gams(-inc)?$/",
+          "group": "1_with@3"
+        },
+        {
+          "command": "gams.toggleProfiling",
+          "when": "resourceLangId =~ /^gams(-inc)?$/",
+          "group": "1_with@4"
+        },
+        {
+          "command": "gams.runNeos",
+          "when": "resourceLangId =~ /^gams(-inc)?$/",
+          "group": "2_neos@1"
+        },
+        {
+          "command": "gams.interrupt",
+          "when": "resourceLangId =~ /^gams(-inc)?$/ && gams.running",
+          "group": "3_stop@1"
+        },
+        {
+          "command": "gams.stop",
+          "when": "resourceLangId =~ /^gams(-inc)?$/ && gams.running",
+          "group": "3_stop@2"
+        },
+        {
+          "command": "gams.showListing",
+          "when": "resourceLangId =~ /^gams(-inc)?$/",
+          "group": "4_listing@1"
         }
       ],
       "editor/context": [
@@ -883,6 +956,11 @@
             "default": false,
             "description": "Open the listing file (.lst) after a run finished. Off by default (GAMS Studio opens the listing only on request)."
           },
+          "gams.listing.showSectionsOnOpen": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show the GAMS Listing view (sections of the .lxi file, in the Explorer) when a listing is opened, like the section tree of a GAMS Studio listing tab. The keyboard focus stays in the editor."
+          },
           "gams.editor.openLocation": {
             "type": "string",
             "default": "beside",
@@ -974,6 +1052,16 @@
             "type": "boolean",
             "default": true,
             "markdownDescription": "After `GAMS: GDX Diff...` run gdxdiff, open the result in the colored side-by-side diff view (extension feature). Turn off to open the plain GDX viewer like GAMS Studio."
+          },
+          "gams.run.createGdx": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Add `GDX=default` to **Run with...** and **Compile with...** when no `gdx` parameter is given (GAMS Studio: Create GDX in the run menu). Plain **Run** and **Compile** are not changed."
+          },
+          "gams.run.profiling": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "**Run with...** runs with the profiler (`Profile=300`, results in the editor), like Profiling in the GAMS Studio run menu. Not used for compile."
           },
           "gams.stopGracePeriod": {
             "type": "number",
@@ -1313,6 +1401,14 @@
       ]
     },
     "views": {
+      "explorer": [
+        {
+          "id": "gams.listing",
+          "name": "GAMS Listing",
+          "icon": "$(list-tree)",
+          "when": "gams.listing.active"
+        }
+      ],
       "gams": [
         {
           "id": "gams.symbols",
@@ -1331,6 +1427,18 @@
         }
       ]
     },
+    "viewsWelcome": [
+      {
+        "view": "gams.listing",
+        "contents": "This listing has no section index. GAMS writes the index as a .lxi file next to the listing only when it runs with ide=1. Runs started from this extension do that: run the model again to get the sections.",
+        "when": "gams.listing.state == noLxi"
+      },
+      {
+        "view": "gams.listing",
+        "contents": "The section index (.lxi) of this listing could not be read. It is read by the GAMS language server: see the output channel \"GAMS Language Server\".",
+        "when": "gams.listing.state == noSections"
+      }
+    ],
     "breakpoints": [
       {
         "language": "gams"

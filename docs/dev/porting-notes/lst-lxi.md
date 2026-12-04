@@ -24,6 +24,8 @@ Text lines, split on a single space `' '`: `<K> <lineNr> <text...>`
 ## Sync tree <-> text
 - Click/double-click/Enter on item -> `jumpToLine`: `textView.jumpTo(lineNr-1, 0)` + line marker; virtual node (lineNr -1) jumps to first child when collapsed (lxiviewer.cpp).
 - Cursor move in text -> `jumpToTreeItem`: with `lineNrs` sorted ascending, pick the last item with `lineNr-1 <= cursorLine` (index 0 if cursor is before the second item); expands parent and selects it.
+- `jumpToLine` disconnects `selectionChanged` during `TextView::jumpTo(lineNr-1, 0)` (no feedback); `jumpTo` re-centres only outside the 1/6..5/6 band of the visible lines and does not take the focus. `markLine`/`setLineMarker` paints the entry's line with the current-line background.
+- Port: `client/src/views/lst/` "GAMS Listing" Explorer view over the server's document symbols (`vscode.executeDocumentSymbolProvider`), `when` = `gams.listing.active`; feedback is avoided by ignoring the one selection change the jump causes; `TreeView.reveal` opens the view, so cursor syncing reveals only while the view is visible (and once when a listing opens).
 
 ## Log -> LST links (log tags)
 Log lines (logoption=3, stdout) may end with bracketed tags; handled in `LogParser::extractLinks`, `quickParse` (logparser.cpp):

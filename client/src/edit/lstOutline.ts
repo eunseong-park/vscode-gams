@@ -7,6 +7,10 @@ export function lxiPathForLst(lst: string): string {
   return path.join(path.dirname(lst), path.parse(lst).name + '.lxi');
 }
 
+const lxiChanged = new vscode.EventEmitter<void>();
+/** Fires after a watched `.lxi` changed and the outline was told to re-query (the "GAMS Listing" view follows). */
+export const onDidChangeLxi = lxiChanged.event;
+
 /**
  * The outline of a listing comes from its `.lxi` (read by the language server per request). GAMS writes the `.lxi` at
  * the end of a run, after the `.lst` (which VS Code reloads on its own), so VS Code would keep an outline built from
@@ -26,6 +30,7 @@ export function registerLstOutlineRefresh(): vscode.Disposable {
       timer = undefined;
       nudge.dispose();
       nudge = vscode.languages.registerDocumentSymbolProvider(selector, empty);
+      lxiChanged.fire();
     }, 200);
   };
 
