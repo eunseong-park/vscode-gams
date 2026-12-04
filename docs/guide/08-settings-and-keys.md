@@ -50,6 +50,7 @@ Press `Ctrl+,` and type the name of the setting in the search box. Or edit `sett
 | `GAMS.projectLst`, `GAMS.projectGDX` | Still work. Files for **Show Listing File** and **Open Corresponding GDX File** when `GAMS.runProject` is on. |
 | `GAMS.terminalCwd` | Still works. Working folder for runs, unless a `.gsp` project sets one. |
 | `GAMS.listingFileLocation`, `GAMS.preserveFocus` | Still work, used when `gams.editor.openLocation` and `gams.editor.preserveFocus` are not set. |
+| `files.associations` such as `"*.lst": "gams"` | A user or workspace mapping beats the extension's own file types: listings would open as GAMS models, without the GAMS Listing view, sections and links. The extension offers to remove such mappings (only `*.ext` entries that send one of its file types to another GAMS language); **Keep** is remembered. |
 
 ## Commands
 

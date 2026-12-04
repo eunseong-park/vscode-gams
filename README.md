@@ -83,6 +83,7 @@ All settings are listed in [Settings and keys](docs/guide/08-settings-and-keys.m
 
 - Your settings are copied once: `GAMS.executablePath` to `gams.sysdir`, `GAMS.commandLineParameters` to `gams.defaultParameters`, `GAMS.idePath` and `GAMS.ideArguments` to `gams.studio.path` and `gams.studio.arguments`. Old settings stay.
 - The run-project settings (`GAMS.runProject`, `GAMS.runBatchPath`, `GAMS.projectLst`, `GAMS.projectGDX`, `GAMS.terminalCwd`) still work. They are deprecated. Main files, projects and tasks replace them.
+- A `files.associations` entry that maps a GAMS file type to another GAMS language, such as `"*.lst": "gams"`, hides that type's own features. The extension offers to remove it once; **Keep** is remembered.
 - `F10` was "show listing" and is now "Run with parameters". `Shift+F9` was "run with GDX" and is now "Compile".
 - The license changed from Apache-2.0 to GPL-3.0-or-later. More in the [CHANGELOG](CHANGELOG.md).
 

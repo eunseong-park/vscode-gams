@@ -29,7 +29,7 @@ import { registerListingView } from './views/lst';
 import { openInStudio } from './studio/openInStudio';
 import { registerLegacy, runWithLegacy } from './legacy/legacyVscode';
 import { registerGamsTasks } from './tasks/gamsTasks';
-import { migrateLegacySettings } from './migrate/settingsMigration';
+import { checkFileAssociations, migrateLegacySettings } from './migrate/settingsMigration';
 
 function applyStopGrace(): void {
   const s = vscode.workspace.getConfiguration('gams').get<number>('stopGracePeriod', 10);
@@ -95,6 +95,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push(registerGdxSearch(() => lsp.getLanguageClient()));
   context.subscriptions.push(registerDebugFeatures(() => lsp.getLanguageClient(), () => runner.sysdir));
   void migrateLegacySettings(context);
+  void checkFileAssociations(context);
   await startLanguageClient(context, out, runner.sysdir);
 }
 

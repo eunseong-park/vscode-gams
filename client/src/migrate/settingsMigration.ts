@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as vscode from 'vscode';
 import { createTaskFromRunScript } from '../tasks/tasksJson';
+import { conflictingAssociations, describeConflicts, languageByExtension, withoutPatterns } from './associations';
 import { describePlans, LEGACY_KEYS, LegacyKey, LegacyValues, MigrationPlan, NewValues, planMigration } from './mapping';
 
 const DONE_KEY = 'gams.settingsMigration.v1';
@@ -56,6 +57,40 @@ export async function migrateLegacySettings(context: vscode.ExtensionContext): P
   const choice = await vscode.window.showInformationMessage(text, ...buttons);
   if (choice === create && runScript) await createTaskFromRunScript(runScript.command, runScript.cwd);
   else if (choice === remove) await removeLegacySettings([...legacyPresent]);
+}
+
+const ASSOC_DISMISSED_KEY = 'gams.associationCheck.dismissed';
+
+/**
+ * Offers to remove `files.associations` entries that send a GAMS file type to another GAMS language (see
+ * `associations.ts`). Asked per scope (user, workspace); "Keep" is remembered per pattern and mapping.
+ */
+export async function checkFileAssociations(context: vscode.ExtensionContext): Promise<void> {
+  const own = languageByExtension(context.extension.packageJSON?.contributes?.languages ?? []);
+  const scopes: Array<{ def: ScopeDef; name: 'user' | 'workspace'; store: vscode.Memento }> = [
+    { def: SCOPES[0], name: 'user', store: context.globalState },
+    { def: SCOPES[1], name: 'workspace', store: context.workspaceState },
+  ];
+  for (const { def, name, store } of scopes) {
+    if (name === 'workspace' && !vscode.workspace.workspaceFolders?.length) continue;
+    const cfg = vscode.workspace.getConfiguration();
+    const assoc = def.pick(cfg.inspect<Record<string, unknown>>('files.associations'));
+    const dismissed = store.get<string[]>(ASSOC_DISMISSED_KEY, []);
+    const conflicts = conflictingAssociations(assoc, own).filter((c) => !dismissed.includes(`${c.pattern}=${c.mapped}`));
+    if (!assoc || !conflicts.length) continue;
+    const remove = 'Remove';
+    const keep = 'Keep';
+    const choice = await vscode.window.showWarningMessage(describeConflicts(conflicts, name), remove, keep);
+    if (choice === remove) {
+      try {
+        await cfg.update('files.associations', withoutPatterns(assoc, conflicts.map((c) => c.pattern)), def.target);
+      } catch (e) {
+        void vscode.window.showWarningMessage(`GAMS: could not change files.associations: ${(e as Error).message}`);
+      }
+    } else if (choice === keep) {
+      await store.update(ASSOC_DISMISSED_KEY, [...dismissed, ...conflicts.map((c) => `${c.pattern}=${c.mapped}`)]);
+    }
+  }
 }
 
 async function removeLegacySettings(keys: string[]): Promise<void> {
