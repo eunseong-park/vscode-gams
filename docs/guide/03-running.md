@@ -19,6 +19,11 @@ Press `F10` (run) or `Shift+F10` (compile). A box opens.
 - Press Enter to start.
 - Select a toggle to switch it: **Create GDX**, **Create reference file**, **Profiling** (not for compile). **Create GDX** and **Profiling** are the settings `gams.run.createGdx` and `gams.run.profiling`.
 - The box starts with your last entry. Clear it to see your last 20 entries, and pick one to reuse it.
+- To run with fixed parameters from a key, give them as `args` in `keybindings.json`. The box is then skipped, and the **GDX Creation** and **Profiling** settings still apply:
+
+```json
+{ "key": "ctrl+alt+f10", "command": "gams.runWithOptions", "args": "lo=3 reslim=60", "when": "editorLangId == gams" }
+```
 
 ## What is in the run menu?
 

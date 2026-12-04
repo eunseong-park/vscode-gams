@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as vscode from 'vscode';
-import { complete, normalize, OptionIndex, tokenize, validate } from './commandLine';
+import { complete, OptionIndex, tokenize, validate } from './commandLine';
 import { getOptionIndex } from './optionDefs';
-import { flagsFromBits, flagsToBits, withRunFlags } from './runFlags';
+import { flagsFromBits, flagsToBits, runWithFromText, RunWithResult } from './runFlags';
 import { readRunToggles, writeRunToggle } from './runToggles';
 
 const FLAGS_KEY = 'gams.runFlags';
@@ -21,11 +21,17 @@ interface Item extends vscode.QuickPickItem {
  * "Run with ..." (Studio actionRunWithSelected, F10): ask for GAMS command line parameters in a
  * QuickPick with completion from optgams.def (names, synonyms, enum values) and validation
  * (OptionTokenizer::format). Resolves to the parameters (`key=value` list) or undefined when cancelled.
+ * A string `text` (the command's argument, e.g. a keybinding's `args`) is used as the parameters without the prompt,
+ * with the current flags; other arguments (a menu passes the editor's URI) are ignored.
  */
-export interface PromptResult { params: string[]; profile: boolean }
+export type PromptResult = RunWithResult;
 
-export async function promptParameters(state: vscode.Memento, title: string): Promise<PromptResult | undefined> {
+export async function promptParameters(state: vscode.Memento, title: string, text?: unknown): Promise<PromptResult | undefined> {
   const compile = /compile/i.test(title);
+  if (typeof text === 'string') {
+    const tg = readRunToggles();
+    return runWithFromText(text, { gdx: tg.createGdx, ref: flagsFromBits(state.get<number>(FLAGS_KEY, 0)).ref, profile: tg.profiling }, compile);
+  }
   // GDX / profiling flags are the settings gams.run.createGdx / gams.run.profiling (also toggled in the run menu),
   // the reference file flag is remembered here. All are toggle entries of the same QuickPick; Enter runs at once.
   const tg = readRunToggles();
@@ -109,14 +115,13 @@ export async function promptParameters(state: vscode.Memento, title: string): Pr
         return;
       }
       const text = qp.value.trim();
-      const params = normalize(tokenize(text));
       if (text) {
         void state.update(HISTORY_KEY, [text, ...history.filter((h) => h !== text)].slice(0, MAX_HISTORY));
       }
       void state.update(FLAGS_KEY, flagsToBits({ gdx: false, ref: runSel.ref, profile: false }));
       void writeRunToggle('createGdx', runSel.gdx);
       if (!compile) void writeRunToggle('profiling', runSel.profile);
-      resolve({ params: withRunFlags(params, { ...runSel, profile: false }, compile), profile: runSel.profile });
+      resolve(runWithFromText(text, runSel, compile));
       qp.dispose();
     });
     qp.onDidHide(() => resolve(undefined));

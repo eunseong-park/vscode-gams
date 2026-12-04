@@ -1570,7 +1570,7 @@
     "lint": "tsc --noEmit -p .",
     "compile-tests": "tsc -p . --noEmit false --outDir out",
     "test": "npm run compile-tests && mocha --require out/test/monotonicTimeout.js \"out/test/unit/**/*.test.js\"",
-    "test:integration": "npm run compile-tests && node out/test/runTest.js",
+    "test:integration": "npm run compile-tests && npm run build && node out/test/runTest.js",
     "test:integration:headless": "xvfb-run -a npm run test:integration",
     "check:docs-overlap": "node scripts/check-doc-overlap.js",
     "check:fixture-origin": "node scripts/check-fixture-origin.js",

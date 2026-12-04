@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as assert from 'assert';
-import { flagsFromBits, flagsToBits, withRunFlags } from '../../src/options/runFlags';
+import { flagsFromBits, flagsToBits, runWithFromText, withRunFlags } from '../../src/options/runFlags';
 
 describe('run flags', () => {
   const all = { gdx: true, ref: true, profile: true };
@@ -16,5 +16,14 @@ describe('run flags', () => {
   it('bits', () => {
     assert.strictEqual(flagsToBits(flagsFromBits(5)), 5);
     assert.deepStrictEqual(flagsFromBits(2), { gdx: false, ref: true, profile: false });
+  });
+  it('Run with from a parameter text (prompt or command argument)', () => {
+    const f = { gdx: true, ref: false, profile: false };
+    assert.deepStrictEqual(runWithFromText('  lo=3  --x=1 ', f, false), { params: ['GDX=default', 'lo=3', '--x=1'], profile: false });
+    assert.deepStrictEqual(runWithFromText('gdx=out.gdx', f, false), { params: ['gdx=out.gdx'], profile: false });
+    assert.deepStrictEqual(runWithFromText('', { ...f, gdx: false }, false), { params: [], profile: false });
+    // profiling runs the profiler (which adds Profile=300 itself), not a parameter of a normal run
+    assert.deepStrictEqual(runWithFromText('lo=3', { ...f, profile: true }, false), { params: ['GDX=default', 'lo=3'], profile: true });
+    assert.deepStrictEqual(runWithFromText('lo=3', { gdx: false, ref: true, profile: true }, true), { params: ['RF=default', 'lo=3'], profile: false });
   });
 });

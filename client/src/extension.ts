@@ -56,15 +56,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     ...registerLegacy(),
     registerGamsTasks(runner),
     vscode.commands.registerCommand('gams.compile', () => runner.run(true)),
-    vscode.commands.registerCommand('gams.runWithOptions', async () => {
-      const r = await promptParameters(context.workspaceState, 'GAMS: Run with parameters');
+    // an optional string argument (keybinding `args`) is taken as the parameters, without the prompt
+    vscode.commands.registerCommand('gams.runWithOptions', async (text?: unknown) => {
+      const r = await promptParameters(context.workspaceState, 'GAMS: Run with parameters', text);
       if (!r) return;
       // Studio on_actionRunWithSelected: profiling (comMode profiler) is only a Run with ... feature
       if (r.profile) await vscode.commands.executeCommand('gams.profile', r.params);
       else await runner.run(false, r.params);
     }),
-    vscode.commands.registerCommand('gams.compileWithOptions', async () => {
-      const r = await promptParameters(context.workspaceState, 'GAMS: Compile with parameters');
+    vscode.commands.registerCommand('gams.compileWithOptions', async (text?: unknown) => {
+      const r = await promptParameters(context.workspaceState, 'GAMS: Compile with parameters', text);
       if (r) await runner.run(true, r.params);
     }),
     ...registerRunToggles(),

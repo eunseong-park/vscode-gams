@@ -9,11 +9,25 @@ import { RUN_GAMS } from './helpers';
   this.timeout(180000);
   suiteSetup(activate);
 
+  // a log document of an earlier suite's run may still be open: only a log updated by this run counts
+  const logDoc = (): vscode.TextDocument | undefined => vscode.workspace.textDocuments.find((d) => d.uri.scheme === 'gams-log');
+  function logEnd(name: string): () => vscode.TextDocument | undefined {
+    const before = logDoc();
+    const version = before?.version;
+    return () => {
+      const d = logDoc();
+      if (!d || (d === before && d.version === version)) return undefined;
+      const t = d.getText();
+      return t.includes(`${name} `) && /\*\*\* Process ended/.test(t) ? d : undefined;
+    };
+  }
+
   test('F9 on mini.gms: no diagnostics, log document exists', async () => {
     const uri = file('mini.gms');
     await open(uri);
+    const end = logEnd('mini.gms');
     await vscode.commands.executeCommand('gams.run');
-    const log = await waitFor('log doc', () => vscode.workspace.textDocuments.find((d) => d.uri.scheme === 'gams-log' && /\*\*\* Process ended/.test(d.getText())), 150000);
+    const log = await waitFor('log doc', end, 150000);
     // wait for the run to finish ("*** Process ended") so the next test's compile isn't refused
     assert.match(log.getText(), /Normal completion/);
     assert.strictEqual(vscode.languages.getDiagnostics(uri).length, 0);
@@ -24,6 +38,7 @@ import { RUN_GAMS } from './helpers';
     const uri = file('mini_err.gms');
     const inc = file('mini_err_inc.inc');
     await open(uri);
+    const end = logEnd('mini_err.gms');
     await vscode.commands.executeCommand('gams.compile');
     const d = await waitFor('error diagnostics', () => {
       const x = vscode.languages.getDiagnostics(uri);
@@ -38,6 +53,6 @@ import { RUN_GAMS } from './helpers';
     assert.deepStrictEqual(pos(di), ['2,35', '3,20']);
     assert.match(di.map((e) => e.message).join('|'), /Domain violation for element/);
     // wait until the compile has finished, so the next test's run is not refused as "already running"
-    await waitFor('end of compile', () => vscode.workspace.textDocuments.find((t) => t.uri.scheme === 'gams-log' && /\*\*\* Process ended/.test(t.getText())), 150000);
+    await waitFor('end of compile', end, 150000);
   });
 });

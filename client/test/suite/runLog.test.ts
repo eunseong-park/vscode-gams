@@ -25,6 +25,8 @@ esac
 (process.platform === 'win32' ? suite.skip : suite)('Run with a fake GAMS (log, save all, problems)', function () {
   this.timeout(180000);
   let sysdir: string;
+  // the workspace's real gams.sysdir (runTest.ts writes it), restored for the suites that run GAMS after this one
+  let realSysdir: string | undefined;
   const cfg = () => vscode.workspace.getConfiguration('gams');
   const logDoc = (): vscode.TextDocument | undefined => vscode.workspace.textDocuments.find((d) => d.uri.scheme === 'gams-log');
 
@@ -33,11 +35,12 @@ esac
     fs.writeFileSync(path.join(sysdir, 'gams'), FAKE, { mode: 0o755 });
     for (const n of ['long100', 'long2', 'slow', 'fast', 'execerr', 'dirty1', 'dirty2']) fs.writeFileSync(path.join(WS, n + '.gms'), `* ${n}\nScalar x /1/;\n`);
     await vscode.extensions.getExtension('eunseong-park.vscode-gams')?.activate();
+    realSysdir = cfg().inspect<string>('sysdir')?.workspaceValue;
     await cfg().update('sysdir', sysdir, vscode.ConfigurationTarget.Workspace);
   });
 
   suiteTeardown(async () => {
-    await cfg().update('sysdir', undefined, vscode.ConfigurationTarget.Workspace);
+    await cfg().update('sysdir', realSysdir, vscode.ConfigurationTarget.Workspace);
     await cfg().update('log.maxLines', undefined, vscode.ConfigurationTarget.Workspace);
     await exec('workbench.action.closeAllEditors');
     fs.rmSync(sysdir, { recursive: true, force: true });

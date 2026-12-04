@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** Studio "Run with" flags (option/gamsparameterwidget.cpp, MainWindow runOptions bits 1/2/4). Pure. */
+import { normalize, tokenize } from './commandLine';
+
 export interface RunFlags { gdx: boolean; ref: boolean; profile: boolean }
 
 export function flagsFromBits(bits: number): RunFlags {
@@ -20,4 +22,16 @@ export function withRunFlags(params: string[], flags: RunFlags, compile: boolean
   if (flags.ref && !keys.has('rf')) pre.push('RF=default');
   if (!compile && flags.profile && !keys.has('profile')) pre.push('Profile=300');
   return [...pre, ...params];
+}
+
+/** What "Run with ..." / "Compile with ..." runs: the parameters, and whether the profiler runs them. */
+export interface RunWithResult { params: string[]; profile: boolean }
+
+/**
+ * The parameters of a Run with / Compile with from the typed text and the flags: GDX / RF flags become
+ * parameters (withRunFlags), profiling runs the profiler instead (it adds Profile=300 itself). Compile never profiles.
+ */
+export function runWithFromText(text: string, flags: RunFlags, compile: boolean): RunWithResult {
+  const params = normalize(tokenize(text.trim()));
+  return { params: withRunFlags(params, { ...flags, profile: false }, compile), profile: !compile && flags.profile };
 }

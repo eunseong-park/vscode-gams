@@ -234,6 +234,15 @@ export function registerListingView(): vscode.Disposable {
     }),
     onDidChangeLxi(() => { if (current) scheduleLoad(0); }),
     onClientStarted(() => { if (current) scheduleLoad(0); }),
+    // integration tests only (GAMS_EXT_TEST): what the view shows
+    ...(process.env.GAMS_EXT_TEST === '1'
+      ? [vscode.commands.registerCommand('gams._test.listingState', () => ({
+        active: active === true,
+        state,
+        listing: current?.fsPath,
+        sections: provider.tree.roots.map(function label(i: LxiItem): unknown { return i.children.length ? { label: i.label, children: i.children.map(label) } : i.label; }),
+      }))]
+      : []),
     {
       dispose: () => {
         for (const t of [suppressTimer, syncTimer, reloadTimer]) if (t) clearTimeout(t);

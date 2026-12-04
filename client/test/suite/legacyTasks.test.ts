@@ -23,6 +23,8 @@ esac
 (process.platform === 'win32' ? suite.skip : suite)('0.1.x legacy support and GAMS tasks (fake GAMS)', function () {
   this.timeout(120000);
   let sysdir: string;
+  // the workspace's real gams.sysdir (runTest.ts writes it), restored for the suites that run GAMS after this one
+  let realSysdir: string | undefined;
   const cfg = () => vscode.workspace.getConfiguration('gams');
   const old = () => vscode.workspace.getConfiguration('GAMS');
   const logDoc = (): vscode.TextDocument | undefined => vscode.workspace.textDocuments.find((d) => d.uri.scheme === 'gams-log');
@@ -33,11 +35,12 @@ esac
     for (const n of ['taskerr', 'cwdrun']) fs.writeFileSync(path.join(WS, n + '.gms'), `* ${n}\nScalar x /1/;\n`);
     fs.mkdirSync(path.join(WS, 'legacycwd'), { recursive: true });
     await vscode.extensions.getExtension('eunseong-park.vscode-gams')?.activate();
+    realSysdir = cfg().inspect<string>('sysdir')?.workspaceValue;
     await cfg().update('sysdir', sysdir, vscode.ConfigurationTarget.Workspace);
   });
 
   suiteTeardown(async () => {
-    await cfg().update('sysdir', undefined, vscode.ConfigurationTarget.Workspace);
+    await cfg().update('sysdir', realSysdir, vscode.ConfigurationTarget.Workspace);
     for (const k of ['runProject', 'runBatchPath', 'terminalCwd']) await old().update(k, undefined, vscode.ConfigurationTarget.Workspace);
     await exec('workbench.action.closeAllEditors');
     fs.rmSync(sysdir, { recursive: true, force: true });
