@@ -4,7 +4,7 @@ Edit, run, debug and inspect GAMS models in Visual Studio Code. Includes a GDX v
 
 > **Unofficial.** This extension is an independent project. It is not made, endorsed or supported by GAMS Development Corp. The GAMS software is not included.
 
-> **Pre-release.** Version 0.3 is a complete rewrite. It is published as a pre-release while it is being tested: on the extension page, click **Switch to Pre-Release Version** to try it. The macOS packages are built and tested automatically but have not been tried with a GAMS installation yet. Please report problems on [GitHub](https://github.com/eunseong-park/vscode-gams/issues).
+> **macOS.** The macOS packages are built and tested automatically but have not been tried with a GAMS installation yet. Please report problems on [GitHub](https://github.com/eunseong-park/vscode-gams/issues).
 
 ![Editing a GAMS model with the outline](https://raw.githubusercontent.com/eunseong-park/vscode-gams/main/docs/guide/images/editor-outline.png)
 
@@ -13,10 +13,11 @@ Edit, run, debug and inspect GAMS models in Visual Studio Code. Includes a GDX v
 **Editing** ([guide](docs/guide/02-editing.md))
 - Syntax highlighting, optional GAMS Studio colors, MPSGE blocks.
 - Completion, outline with sections, folding, go to definition, find references, hover.
+- GAMS Studio's code snippets and blank operations.
 - `F1` opens the GAMS documentation for the word at the cursor.
 
 **Running** ([guide](docs/guide/03-running.md), [debugging](docs/guide/04-debugging-profiling.md))
-- Run, compile and stop. Clickable log, errors in the Problems panel, listing sections in the **GAMS Listing** view.
+- Run, compile and stop, with GAMS Studio's run menu. Clickable log, errors in the Problems panel, listing sections in the **GAMS Listing** view.
 - Main files, optional Studio projects (`.gsp`), VS Code tasks, debugger and profiler.
 
 **Data** ([guide](docs/guide/05-gdx.md))
@@ -37,7 +38,7 @@ Edit, run, debug and inspect GAMS models in Visual Studio Code. Includes a GDX v
 
 ## Installation
 
-Open the Extensions view (`Ctrl+Shift+X`), search for "GAMS" and click **Install**, then **Switch to Pre-Release Version** to get 0.3. Or download a `.vsix` file from the [releases page](https://github.com/eunseong-park/vscode-gams/releases) and choose **Install from VSIX...** in the `...` menu of the Extensions view. Packages exist for Windows (x64), Linux (x64, ARM64) and macOS (Apple Silicon, Intel).
+Open the Extensions view (`Ctrl+Shift+X`), search for "GAMS" and click **Install**. Or download a `.vsix` file from the [releases page](https://github.com/eunseong-park/vscode-gams/releases) and choose **Install from VSIX...** in the `...` menu of the Extensions view. Packages exist for Windows (x64), Linux (x64, ARM64) and macOS (Apple Silicon, Intel).
 
 ## Getting started
 

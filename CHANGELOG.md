@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.1] - 2026-12-04
+
+### Fixed
+- README: removed the outdated pre-release notice and install step from 0.3; 0.4 is a regular release.
+
 ## [0.4.0] - 2026-12-04
 
 ### Added
