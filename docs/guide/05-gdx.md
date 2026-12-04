@@ -48,7 +48,7 @@ In the list view, click the filter icon in a column title.
 - The line above the data shows how many records the view shows and how many the symbol has, for example `120/500 records`.
 - `Ctrl+Shift+Home` and `Ctrl+Shift+End` select from the current cell to the start or the end of the data.
 - **Preferences** sets the number format (general, fixed or scientific), precision and a thousands separator.
-- `Ctrl+R` fits the column widths.
+- Columns fit their content by default, for each symbol in the list view and in the table view separately. Drag (or double-click) a column edge to set a width yourself; the columns of that view then keep your widths. **Auto Resize Columns** (`Ctrl+R`, the toolbar button or the context menu) fits them again and turns fitting back on. The toolbar button looks pressed while fitting is on.
 - `Ctrl+G` goes to a row number.
 
 ## How do I follow a domain?

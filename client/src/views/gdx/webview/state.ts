@@ -6,6 +6,7 @@ import { NavHistory } from '../nav';
 import { buildQueryParams, QueryParams } from '../query';
 import { NO_SEARCH, SearchOptions } from '../search';
 import { DEFAULT_LAYOUT, LayoutState } from '../layout';
+import { autoFitDecision, FitTrigger } from '../columns';
 import { canShowHeatmap, heatAlpha, heatBounds, heatCss, ValueStats } from '../heatmap';
 import {
   DEFAULT_SYM_FORMAT, defaultSymView, effectiveFormat, isSetLike, PersistedState, sanitizeSymView, serializeViews, SymFormat, SymView, visibleValueColumns,
@@ -145,4 +146,26 @@ export function heatOf(slot: number, v: number | string | null | undefined): str
   if (!st) return undefined;
   const a = heatAlpha(v, st, heatBounds(st, S.view.filters.values[slot], S.view.heatmapUseFilter));
   return a === undefined ? undefined : heatCss(a);
+}
+
+/** The "Auto Resize Columns" flag of the list / table view of the current symbol (Studio mAutoResizeLV / mAutoResizeTV). */
+export function autoResizeOn(view: 'list' | 'table'): boolean {
+  return view === 'list' ? S.view.autoLV : S.view.autoTV;
+}
+
+/** Apply a fit trigger to the list / table view: fit (via `fit`) when the flag says so and update the flag. */
+export function autoFit(view: 'list' | 'table', trigger: FitTrigger, fit: (() => void) | undefined): void {
+  const before = autoResizeOn(view);
+  const d = autoFitDecision(before, trigger);
+  if (view === 'list') S.view.autoLV = d.auto; else S.view.autoTV = d.auto;
+  if (d.fit) fit?.();
+  if (d.auto !== before) { hooks.persist(); hooks.chrome(); }
+}
+
+/** A column of the list / table view was resized by hand: auto resize off (Studio onResizeColumnsLV / onResizeColumnsTV). */
+export function manualResize(view: 'list' | 'table'): void {
+  if (!autoResizeOn(view)) return;
+  if (view === 'list') S.view.autoLV = false; else S.view.autoTV = false;
+  hooks.persist();
+  hooks.chrome();
 }

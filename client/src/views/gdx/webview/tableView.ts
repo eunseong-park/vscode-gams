@@ -2,7 +2,7 @@
 // Table (pivot) view: dimensions arranged in row / column areas (Studio TableViewModel /
 // TableViewDomainModel), windows of the pivot fetched from the server in blocks.
 import { cellCount, CellRange, MAX_COPY_CELLS, tableCopyRows } from '../copy';
-import { widthsFor } from '../columns';
+import { autoFitDecision, FitGate, widthsFor } from '../columns';
 import { formatValue } from '../format';
 import { GdxSymbolInfo, keyHeader, normalizeValue } from '../model';
 import { effectiveHeated, isHeated, toggleHeated } from '../heatmap';
@@ -13,7 +13,7 @@ import { hasAttributes, isSetLike } from '../symview';
 import { el } from './dom';
 import { createPivotGrid, PivotCell, PivotGrid } from './pivotGrid';
 import { errText, isLimitError, rpc } from './rpc';
-import { copyValueText, displayFormat, heatmapActive, heatOf, hooks, queryParams, S, valueCols } from './state';
+import { autoFit, copyValueText, displayFormat, heatmapActive, heatOf, hooks, manualResize, queryParams, S, valueCols } from './state';
 import { filterButton, isSpecial } from './listView';
 import { activeMatch, isMatchText } from './searchState';
 
@@ -35,6 +35,8 @@ export const table = {
   /** records in the pivot (after the filters); undefined until the first block arrived */
   records: undefined as number | undefined,
   grid: undefined as PivotGrid | undefined,
+  /** fit the columns once the first blocks after a reset arrived (view shown, pivot / attributes / filters changed) */
+  fit: new FitGate(),
 };
 
 /** Header text of a pivot dimension: the domain with its index, or "Attribute" for the attribute pseudo-dimension. */
@@ -98,7 +100,9 @@ export function ensureBlock(br: number, bc: number): Promise<void> {
     if (g !== S.gen) return;
     table.blockReq.delete(key);
     hooks.chrome();
-    if (S.loadError) hooks.rebuild(); else table.grid?.refresh();
+    if (S.loadError) { hooks.rebuild(); return; }
+    table.grid?.refresh();
+    if (table.fit.settle(table.blockReq.size)) autoFit('table', 'shown', () => table.grid?.autoFit());
   });
   table.blockReq.set(key, prom);
   return prom;
@@ -151,6 +155,7 @@ export function mountTable(container: HTMLElement): void {
     colWidth: w.colW,
     rowHdrWidths: w.rowW,
     onResize: (id, width, final) => { S.view.widths[id] = width; if (final) hooks.persist(); },
+    onManualResize: () => manualResize('table'),
     onSelectionChange: () => hooks.chrome(),
     onContextMenu: (e, cell) => hooks.cellMenu(e, cell),
     isMatch: (r, c) => {
@@ -173,6 +178,7 @@ export function resetTable(): void {
   table.records = undefined;
   table.rowCount = 0;
   table.colCount = 0;
+  table.fit.arm();
   S.loadError = '';
   hooks.chrome();
   if (table.grid) {
@@ -228,7 +234,8 @@ export function renderPivotBar(bar: HTMLElement): void {
   const view = S.view;
   const p = view.pivot;
   const ve = hasAttributes(s);
-  const change = (): void => { hooks.persist(); hooks.rebuild(); };
+  // Studio NestedHeaderView::dropEvent: rearranging the dimensions refits the table and turns auto resize on
+  const change = (): void => { view.autoTV = autoFitDecision(view.autoTV, 'pivot').auto; hooks.persist(); hooks.rebuild(); };
   // the attribute pseudo-dimension (number s.dim) of variables / equations moves like a domain (Studio 1.26)
   const validDim = (d: number): boolean => Number.isInteger(d) && d >= 0 && (d < s.dim || (ve && d === s.dim));
   const zone = (title: string, dims: number[], target: 'row' | 'col'): HTMLElement => {

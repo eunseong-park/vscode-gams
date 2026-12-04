@@ -11,9 +11,9 @@ import { isSetLike } from '../symview';
 import { el, icon } from './dom';
 import { createGrid, Grid, GridColumn, GridRow } from './grid';
 import { errText, isLimitError, rpc } from './rpc';
-import { copyValueText, displayFormat, heatmapActive, heatOf, hooks, queryParams, ROW_H, S, setNotice, valueCols } from './state';
+import { autoFit, copyValueText, displayFormat, heatmapActive, heatOf, hooks, manualResize, queryParams, ROW_H, S, setNotice, valueCols } from './state';
 import { activeMatch, isMatchText } from './searchState';
-import { widthsFor } from '../columns';
+import { FitGate, widthsFor } from '../columns';
 
 export const PAGE = 200;
 
@@ -23,6 +23,8 @@ export const list = {
   pages: new LruMap<GdxRecord[]>(60),
   pageReq: new Map<number, Promise<GdxRecord[] | undefined>>(),
   grid: undefined as Grid | undefined,
+  /** fit the columns once the first pages of a freshly shown list arrived (Studio triggerListViewAutoResize) */
+  fit: new FitGate(),
 };
 
 export function isSpecial(v: unknown): boolean {
@@ -129,6 +131,7 @@ export function mountList(container: HTMLElement): void {
   list.grid = createGrid(container, source(), {
     rowHeight: ROW_H,
     onResize: (id, w, final) => { S.view.widths[id] = w; if (final) hooks.persist(); },
+    onManualResize: () => manualResize('list'),
     onSelectionChange: () => hooks.chrome(),
     onContextMenu: (e, cell) => hooks.cellMenu(e, cell),
     isMatch: (_r, _c, text) => isMatchText(text),
@@ -136,6 +139,7 @@ export function mountList(container: HTMLElement): void {
     emptyText: () => (list.unfiltered ? 'No records match the filters.' : 'No records.'),
   });
   list.grid.setColumns(listColumns());
+  list.fit.arm();
 }
 
 /** Rebuild the header after column set / sort / filter state changed (data stays). */
@@ -181,7 +185,10 @@ export function ensurePage(p: number): Promise<GdxRecord[] | undefined> {
       if (g !== S.gen) return;
       list.pageReq.delete(p);
       hooks.chrome();
-      if (S.loadError) hooks.rebuild(); else list.grid?.refresh();
+      if (S.loadError) { hooks.rebuild(); return; }
+      list.grid?.refresh();
+      // the refresh may have asked for more pages (viewport spanning two): fit when the initial load is complete
+      if (list.fit.settle(list.pageReq.size)) autoFit('list', 'shown', () => list.grid?.autoFit());
     });
   list.pageReq.set(p, prom);
   return prom;

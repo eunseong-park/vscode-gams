@@ -47,6 +47,8 @@ export interface GridSource {
 export interface GridOptions {
   rowHeight?: number;
   onResize?: (colId: string, width: number, final: boolean) => void;
+  /** a column width was changed by hand (dragging or double-clicking its edge) - Studio sectionResized */
+  onManualResize?: (colId: string) => void;
   onSelectionChange?: (range: CellRange | undefined) => void;
   onContextMenu?: (e: MouseEvent, cell: { r: number; c: number } | undefined) => void;
   /** search highlight */
@@ -119,8 +121,13 @@ export function createGrid(container: HTMLElement, initial: GridSource, opts: Gr
       c.decorate?.(cell);
       addResizeHandle(cell, {
         width: () => c.width,
-        onResize: (w, final) => { setWidth(i, w); opts.onResize?.(c.id, w, final); },
-        onAutoFit: () => fit(i),
+        onResize: (w, final) => {
+          const old = c.width;
+          setWidth(i, w);
+          if (w !== old) opts.onManualResize?.(c.id);
+          opts.onResize?.(c.id, w, final);
+        },
+        onAutoFit: () => fit(i, true),
       });
       row.append(cell);
     });
@@ -134,7 +141,7 @@ export function createGrid(container: HTMLElement, initial: GridSource, opts: Gr
     layout();
   }
 
-  function fit(i?: number): void {
+  function fit(i?: number, manual = false): void {
     const measure = textMeasurer(scroller);
     const bold = textMeasurer(scroller, true);
     const a = axis();
@@ -150,9 +157,11 @@ export function createGrid(container: HTMLElement, initial: GridSource, opts: Gr
         if (t !== undefined) texts.push(t);
       }
       const c = cols[k];
+      const old = c.width;
       const w = fitWidth(c.title, texts, (s) => measure(s), { headerExtra: c.headerExtra ?? 0, padding: 16 });
       const wh = bold(c.title) + (c.headerExtra ?? 0) + 16;
       cols[k].width = Math.max(w, Math.ceil(wh));
+      if (manual && cols[k].width !== old) opts.onManualResize?.(c.id);
       opts.onResize?.(c.id, cols[k].width, true);
     }
     renderHeader();

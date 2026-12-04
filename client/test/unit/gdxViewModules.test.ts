@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as assert from 'assert';
-import { clampWidth, fitWidth, resizedWidth, sanitizeWidths, widthsFor } from '../../src/views/gdx/columns';
+import { autoFitDecision, clampWidth, FitGate, fitWidth, resizedWidth, sanitizeWidths, widthsFor } from '../../src/views/gdx/columns';
 import { clipboardText, cellCount, listCopyRows, normalizeRange, tableCopyRows } from '../../src/views/gdx/copy';
 import { DEFAULT_LAYOUT, effectiveOrientation, NARROW_PX, ratioAfterDrag, sanitizeLayout, symbolPanelPx } from '../../src/views/gdx/layout';
 import { DEFAULT_FORMAT, formatValue, groupThousands, localeSeparators, SV_EPS, SV_NA, SV_UNDEF } from '../../src/views/gdx/format';
@@ -19,6 +19,22 @@ import type { GdxSymbolInfo } from '../../src/views/gdx/model';
 const sym = (o: Partial<GdxSymbolInfo>): GdxSymbolInfo => ({ index: 1, name: 'x', dim: 2, kind: 'Variable', records: 6, text: '', domain: ['i', 'j'], ...o });
 
 describe('gdx column widths', () => {
+  it('auto resize: fits while on, the command and a pivot change fit and turn it on (Studio autoResize*Columns)', () => {
+    assert.deepStrictEqual(autoFitDecision(true, 'shown'), { fit: true, auto: true });
+    assert.deepStrictEqual(autoFitDecision(false, 'shown'), { fit: false, auto: false });
+    assert.deepStrictEqual(autoFitDecision(false, 'columns'), { fit: false, auto: false });
+    assert.deepStrictEqual(autoFitDecision(true, 'columns'), { fit: true, auto: true });
+    assert.deepStrictEqual(autoFitDecision(false, 'command'), { fit: true, auto: true });
+    assert.deepStrictEqual(autoFitDecision(false, 'pivot'), { fit: true, auto: true });
+  });
+  it('fit gate fires once, after the initial requests settled', () => {
+    const g = new FitGate();
+    assert.strictEqual(g.settle(0), false, 'not armed');
+    g.arm();
+    assert.strictEqual(g.settle(1), false, 'a page is still loading');
+    assert.strictEqual(g.settle(0), true);
+    assert.strictEqual(g.settle(0), false, 'later pages (scrolling) do not refit');
+  });
   const measure = (s: string): number => s.length * 7;
   it('fits header and cells, adds padding, clamps', () => {
     assert.strictEqual(fitWidth('Name', ['a', 'longer-name'], measure, { padding: 10 }), 11 * 7 + 10);
@@ -130,6 +146,19 @@ describe('gdx attribute selection and squeeze defaults', () => {
 });
 
 describe('gdx view state persistence', () => {
+  it('auto resize flags default on, persist only when off (Studio sfAutoResizeLV / sfAutoResizeTV)', () => {
+    const s = sym({});
+    const v = defaultSymView(s);
+    assert.strictEqual(v.autoLV, true);
+    assert.strictEqual(v.autoTV, true);
+    v.autoTV = false;
+    assert.ok(!isDefaultView(v, s));
+    const back = sanitizeSymView(JSON.parse(JSON.stringify(v)), s);
+    assert.strictEqual(back.autoLV, true);
+    assert.strictEqual(back.autoTV, false);
+    // states saved before the flags existed keep auto resize on
+    assert.strictEqual(sanitizeSymView({ mode: 'list', widths: { k0: 90 } }, s).autoLV, true);
+  });
   it('round trips a modified view and drops default ones', () => {
     const s = sym({});
     const v = defaultSymView(s);

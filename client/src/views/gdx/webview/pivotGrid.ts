@@ -39,6 +39,8 @@ export interface PivotOptions {
   /** one width per row header column */
   rowHdrWidths: number[];
   onResize?: (id: string, width: number, final: boolean) => void;
+  /** a column width was changed by hand (dragging or double-clicking an edge) - Studio sectionResized */
+  onManualResize?: (id: string) => void;
   onSelectionChange?: (range: CellRange | undefined) => void;
   onContextMenu?: (e: MouseEvent, cell: { r: number; c: number } | undefined) => void;
   isMatch?: (r: number, c: number) => boolean;
@@ -107,8 +109,11 @@ export function createPivotGrid(container: HTMLElement, initial: PivotSource, op
       c.style.cssText = `left:${rowX(i)}px;top:${hh() - ROW_H}px;width:${rowW[i]}px`;
       addResizeHandle(c, {
         width: () => rowW[i],
-        onResize: (w, final) => { rowW[i] = w; geometry(); renderCorner(); layout(); opts.onResize?.(`tr${i}`, w, final); },
-        onAutoFit: () => fit(`tr${i}`),
+        onResize: (w, final) => {
+          if (w !== rowW[i]) opts.onManualResize?.(`tr${i}`);
+          rowW[i] = w; geometry(); renderCorner(); layout(); opts.onResize?.(`tr${i}`, w, final);
+        },
+        onAutoFit: () => fit(`tr${i}`, true),
       });
       corner.append(c);
     });
@@ -174,7 +179,11 @@ export function createPivotGrid(container: HTMLElement, initial: PivotSource, op
         d.title = text;
         d.style.cssText = `left:${ax.viewPos(c, fx, left)}px;top:${k * ROW_H}px;width:${colW}px`;
         if (k === nCol - 1) {
-          addResizeHandle(d, { width: () => colW, onResize: (w, final) => { colW = w; layout(); opts.onResize?.('tc', w, final); }, onAutoFit: () => fit('tc') });
+          addResizeHandle(d, {
+            width: () => colW,
+            onResize: (w, final) => { if (w !== colW) opts.onManualResize?.('tc'); colW = w; layout(); opts.onResize?.('tc', w, final); },
+            onAutoFit: () => fit('tc', true),
+          });
         }
         ch.append(d);
       }
@@ -194,8 +203,10 @@ export function createPivotGrid(container: HTMLElement, initial: PivotSource, op
     rowLayer.append(rh);
   }
 
-  function fit(id: string): void {
+  function fit(id: string, manual = false): void {
     const measure = textMeasurer(scroll);
+    // header cells (.tblh) are drawn bold
+    const bold = textMeasurer(scroll, true);
     const { ay, ax } = axes();
     const fy = firstWithPin(ay, scroll.scrollTop, pinY);
     const fx = firstWithPin(ax, scroll.scrollLeft, pinX);
@@ -203,14 +214,17 @@ export function createPivotGrid(container: HTMLElement, initial: PivotSource, op
     const cEnd = Math.min(src.colCount, fx + 60);
     if (id === 'tc') {
       const texts: string[] = [];
+      const heads: string[] = src.colDimCount === 0 ? [src.colFallback] : [];
       for (let c = fx; c < cEnd; c++) {
-        for (const t of src.colHeader(c) ?? []) texts.push(t);
+        for (const t of src.colHeader(c) ?? []) heads.push(t);
         for (let r = Math.max(0, fy - 50); r < rEnd; r++) {
           const t = src.cell(r, c)?.text;
           if (t) texts.push(t);
         }
       }
-      colW = fitWidth('', texts, measure, { padding: 16, min: 50 });
+      const w = Math.max(fitWidth('', texts, measure, { padding: 16, min: 50 }), fitWidth('', heads, bold, { padding: 16, min: 50 }));
+      if (manual && w !== colW) opts.onManualResize?.('tc');
+      colW = w;
       opts.onResize?.('tc', colW, true);
     } else {
       const k = Number(id.slice(2));
@@ -219,7 +233,9 @@ export function createPivotGrid(container: HTMLElement, initial: PivotSource, op
         const t = src.rowHeader(r)?.[k];
         if (t) texts.push(t);
       }
-      rowW[k] = fitWidth(src.rowTitles[k] ?? '', texts, measure, { padding: 16, min: 50 });
+      const w = fitWidth(src.rowTitles[k] ?? '', texts, bold, { padding: 16, min: 50 });
+      if (manual && w !== rowW[k]) opts.onManualResize?.(id);
+      rowW[k] = w;
       opts.onResize?.(id, rowW[k], true);
       geometry();
       renderCorner();

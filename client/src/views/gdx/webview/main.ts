@@ -21,7 +21,7 @@ import { closeMenu, openMenu } from './menus';
 import { rejectRpc, errText, isLimitError, resolveRpc, rpc, send, vscodeApi } from './rpc';
 import { cancelSearch, endSearch, SearchBar, searchNext } from './searchBar';
 import { SplitLayout } from './splitter';
-import { hooks, persistNow, S, setNotice, valueCols, viewFor, queryParams } from './state';
+import { autoFit, hooks, persistNow, S, setNotice, valueCols, viewFor, queryParams } from './state';
 import { SymbolPanel } from './symbolPanel';
 import { mountTable, renderPivotBar, resetTable, table, tableCopy, tableParams } from './tableView';
 import { Toolbar } from './toolbar';
@@ -200,8 +200,11 @@ async function ensureStats(): Promise<void> {
     statsInFlight.delete(s.index);
   }
   if (S.selected !== s) return;
-  if (S.view.mode === 'list' && list.grid) { refreshListColumns(); list.grid.refresh(); }
-  else if (S.view.mode === 'table' && table.grid) {
+  if (S.view.mode === 'list' && list.grid) {
+    refreshListColumns();
+    list.grid.refresh();
+    if (needDefaults) autoFit('list', 'columns', () => list.grid?.autoFit());
+  } else if (S.view.mode === 'table' && table.grid) {
     if (needDefaults) { renderPivotBar(optBar); resetTable(); } else { renderPivotBar(optBar); table.grid.refresh(); }
   }
   hooks.chrome();
@@ -256,9 +259,10 @@ async function copySelection(sep: ',' | '\t', labels = true): Promise<void> {
   }
 }
 
+/** "Auto Resize Columns" (toolbar, context menu, Ctrl+R): fit and keep fitting (Studio autoResizeColumns). */
 function autoResize(): void {
-  if (S.view.mode === 'list') list.grid?.autoFit();
-  else if (S.view.mode === 'table') table.grid?.autoFit();
+  if (S.view.mode === 'list') autoFit('list', 'command', () => list.grid?.autoFit());
+  else if (S.view.mode === 'table') autoFit('table', 'command', () => table.grid?.autoFit());
 }
 
 function selectAll(): void {
@@ -344,7 +348,7 @@ toolbar = new Toolbar({
   attrsChanged: () => {
     hooks.persist();
     void ensureStats();
-    if (S.view.mode === 'list') { refreshListColumns(); list.grid?.refresh(); }
+    if (S.view.mode === 'list') { refreshListColumns(); list.grid?.refresh(); autoFit('list', 'columns', () => list.grid?.autoFit()); }
     // the table view shows the checked attributes as rows / columns of the attribute dimension
     else if (S.view.mode === 'table' && S.selected && hasAttributes(S.selected)) { renderPivotBar(optBar); resetTable(); }
     hooks.chrome();

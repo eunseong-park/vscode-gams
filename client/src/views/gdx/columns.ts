@@ -54,3 +54,39 @@ export function sanitizeWidths(raw: unknown): Record<string, number> {
   }
   return out;
 }
+
+// ---- "Auto Resize Columns" mode (Studio GdxSymbolViewState sfAutoResizeLV / sfAutoResizeTV) ----
+// Studio keeps one flag per symbol for the list view and one for the table view, both on by default
+// (gdxsymbolviewstate.cpp constructor). "Auto Resize Columns" (Ctrl+R) fits and turns the flag on
+// (gdxsymbolview.cpp autoResizeListViewColumns / autoResizeTableViewColumns); any other change of a column
+// width - dragging an edge, or double-clicking it (QTableView resizeColumnToContents) - emits
+// QHeaderView::sectionResized and turns it off (onResizeColumnsLV / onResizeColumnsTV).
+
+/** What asks for a fit:
+ * - `shown`: the view of a symbol was (re)built and its first data arrived (Studio: first init, restored state,
+ *   GdxSymbol::triggerListViewAutoResize while loading);
+ * - `columns`: the set of columns changed under a loaded view (attributes, squeezed defaults, table filters);
+ * - `pivot`: the table dimensions were rearranged (Studio NestedHeaderView::dropEvent calls autoResizeTableViewColumns);
+ * - `command`: "Auto Resize Columns" (toolbar, context menu, Ctrl+R). */
+export type FitTrigger = 'shown' | 'columns' | 'pivot' | 'command';
+
+/** Whether `trigger` fits the columns of a view whose auto-resize flag is `auto`, and the flag afterwards. */
+export function autoFitDecision(auto: boolean, trigger: FitTrigger): { fit: boolean; auto: boolean } {
+  if (trigger === 'command' || trigger === 'pivot') return { fit: true, auto: true };
+  return { fit: auto, auto };
+}
+
+/**
+ * Defers a fit until the data requests of a freshly loaded view have settled: `arm()` when the view's data is
+ * reset, `settle(inFlight)` after each response (with the requests still pending). Returns true exactly once per
+ * `arm()`, when nothing is in flight any more - later pages / blocks (scrolling) do not refit.
+ */
+export class FitGate {
+  private armed = false;
+  arm(): void { this.armed = true; }
+  settle(inFlight: number): boolean {
+    if (!this.armed || inFlight > 0) return false;
+    this.armed = false;
+    return true;
+  }
+}

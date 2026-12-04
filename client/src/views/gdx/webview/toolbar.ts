@@ -27,6 +27,7 @@ export interface ToolbarActions {
 }
 
 const HEAT_TIP = 'Heatmap: color numerical cells according to their values';
+const FIT_TIP = 'Auto Resize Columns (Ctrl+R)';
 
 export class Toolbar {
   readonly tb = new OverflowToolbar();
@@ -66,7 +67,7 @@ export class Toolbar {
     btn('export', 'export', 'Export the current view (with filters) to a CSV file', () => a.exportCsv(), { label: 'Export CSV' }, 'Export');
     btn('excel', 'export', 'Export symbols to an Excel file and a GAMS Connect file...', () => a.exportExcel(), { label: 'Export to Excel...' }, 'Excel');
     btn('copy', 'copy', 'Copy the selection (Ctrl+C comma-separated, Ctrl+Shift+C tab-separated)', (anchor) => this.openCopy(anchor), { label: 'Copy…' });
-    btn('fit', 'fit', 'Auto Resize Columns (Ctrl+R)', () => a.autoResize(), { label: 'Auto Resize Columns' });
+    btn('fit', 'fit', FIT_TIP, () => a.autoResize(), { label: 'Auto Resize Columns' });
   }
 
   private btn(id: string): HTMLElement {
@@ -188,7 +189,11 @@ export class Toolbar {
     set('prefs', { disabled: !s });
     set('export', { disabled: !s || mode === 'chart' });
     set('copy', { disabled: !s || mode === 'chart' });
-    set('fit', { disabled: !s || mode === 'chart' });
+    // pressed while the view keeps its columns fitted (Studio sfAutoResizeLV / sfAutoResizeTV); a manual resize releases it
+    const fitOn = !!s && (mode === 'list' ? S.view.autoLV : mode === 'table' ? S.view.autoTV : false);
+    set('fit', { on: fitOn, disabled: !s || mode === 'chart' });
+    this.btn('fit').title = fitOn ? `${FIT_TIP}: on (resizing a column by hand turns it off)` : FIT_TIP;
+    this.items.get('fit')!.checked = () => fitOn;
     set('back', { disabled: !S.history.canBack });
     set('forward', { disabled: !S.history.canForward });
     set('panel', { on: !S.layout.collapsed });

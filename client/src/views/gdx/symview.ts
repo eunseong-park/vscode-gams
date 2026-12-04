@@ -44,6 +44,10 @@ export interface SymView {
   heatmapUseFilter: boolean;
   /** heated attributes of a variable / equation in the table view (bit per attribute slot) */
   heated: number;
+  /** "Auto Resize Columns" mode of the list / table view (Studio sfAutoResizeLV / sfAutoResizeTV, default on):
+   * fit the columns to the content whenever the view is shown; a manual column resize turns it off */
+  autoLV: boolean;
+  autoTV: boolean;
 }
 
 export const ATTR_NAMES = ['Level', 'Marginal', 'Lower', 'Upper', 'Scale'] as const;
@@ -73,6 +77,8 @@ export function defaultSymView(s: SymShape): SymView {
     heatmap: false,
     heatmapUseFilter: false,
     heated: 1,
+    autoLV: true,
+    autoTV: true,
   };
 }
 
@@ -216,6 +222,8 @@ export function sanitizeSymView(raw: unknown, s: Pick<GdxSymbolInfo, 'dim' | 'ki
   v.widths = sanitizeWidths(raw.widths);
   v.heatmap = raw.heatmap === true;
   v.heatmapUseFilter = raw.heatmapUseFilter === true;
+  v.autoLV = raw.autoLV !== false;
+  v.autoTV = raw.autoTV !== false;
   if (typeof raw.heated === 'number' && Number.isInteger(raw.heated) && raw.heated > 0 && raw.heated < 32) v.heated = raw.heated;
   if (isObj(raw.chart)) {
     v.chart.type = raw.chart.type === 'line' ? 'line' : 'bar';
