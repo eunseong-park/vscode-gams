@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- The run button above GAMS files has GAMS Studio's run menu: Run, Compile, Run with Debugger, Step Start with Debugger, Run with..., Compile with..., Run on NEOS, Interrupt and Stop (while a run is active), and Show Listing File. `F11` starts the debugger and `Shift+F11` starts it in step mode, as in Studio (`Ctrl+F11` on macOS).
+- **GDX Creation** and **Profiling** in the run menu, with a check mark, as in GAMS Studio: GDX Creation applies to Run with... and Compile with..., Profiling to Run with... (settings `gams.run.createGdx`, `gams.run.profiling`).
+- **GAMS Listing** view in the Explorer while a listing is open: the sections of the listing as in GAMS Studio's listing tree. A click jumps to the section, moving the cursor selects the matching section, and the start line of the current section is marked. It opens by itself the first time a listing has sections (`gams.listing.showSectionsOnOpen`).
+- A `files.associations` entry that sends a GAMS file type to another GAMS language, such as `"*.lst": "gams"`, is reported once with an offer to remove it. Such an entry made listings open as GAMS models, without the listing view, sections and links.
 - GAMS Studio 1.26's code snippets (declarations in short and extended form, `loop`, `for`, `while`, `repeat`, `if`, `solve`, `sum`, embedded code, `$onEcho`, `$ifThen` and more) for `.gms` and `.inc` files. Own snippets can be added with VS Code's **Snippets: Configure Snippets**.
 - **GAMS: Blank Operations** commands from GAMS Studio 1.26 (trim leading, trailing or both, EOL to space, TAB to space), also in an editor context submenu. Unlike in Studio, EOL to Space has no shortcut (VS Code uses `Ctrl+J` for the panel); it can be bound in Keyboard Shortcuts.
 - Optional Studio-style indentation on Enter (`gams.editor.studioAutoIndent`, off by default): the new line gets the bigger indentation of the neighboring non-empty lines, trailing blanks are removed, and Enter inside the leading blanks pushes the line down.
@@ -13,6 +17,11 @@
 - Equation shortcut: typing `name..` (or `name(i,j)..`) offers the equation template with the name kept and the cursor on the first blank; a bare `..` offers the whole template.
 
 ### Changed
+- GDX viewer: column widths fit their contents by default, per symbol for the list and the table view, as in GAMS Studio. Resizing a column by hand turns this off for that view; Auto Resize Columns (`Ctrl+R`) turns it on again, and the toolbar button shows the state.
+- GDX viewer: the panel orientation button sits next to the symbol table button and no longer moves into the overflow menu.
+- In GAMS files `F11` starts the debugger instead of toggling full screen (outside debug sessions). The debugger commands are named as in GAMS Studio: **Run with Debugger** and **Step Start with Debugger**.
+- Run with... adds `GDX=default` unless a `gdx` parameter is given, as GAMS Studio does with its default GDX Creation setting. Turn off **GDX Creation** in the run menu to run without it.
+- File icons are drawn at the size of VS Code's own file icons and centered under them.
 - The GAMS log jumps to its end when a run starts and follows the output while the view is at the end, as in GAMS Studio; a log scrolled up stays where it is.
 - GDX viewer search highlights matches only once a search starts (Enter/F3); Esc removes the highlight and keeps the term. Label columns without a matching label are skipped.
 - Runs honor the output locations (`curdir`, `workdir`, `filestem`, `output`, `gdx`, `reference`) set in `gamsconfig.yaml` when finding the listing, GDX and reference files, as GAMS Studio 1.26.1 does. The configuration files are read from the GAMS standard locations, and entries limited by `minVersion`/`maxVersion` only apply to matching GAMS versions. Command-line values take precedence.
@@ -20,6 +29,7 @@
 - Model Library: a missing or broken library file no longer hides the other libraries (their errors are collected in the "GAMS Model Library" output), and the GAMS test library is no longer offered.
 
 ### Fixed
+- GDX viewer table view: fitted column headers in bold (such as Marginal or a label) were cut off.
 - Reference (`.ref`) and GDX files written by a run, debug, profile or Connect run are detected from their modification stamp (time and size before and after the run), not by comparing file times with the system clock. A clock that jumps (seen on WSL2) could make a fresh file look older than the run, so references or GDX results were not refreshed.
 - The outline and breadcrumbs of an open listing (`.lst`) were not updated after a new run: they kept the entries of the previous `.lxi`, which could point to wrong lines.
 - Debugger on Windows: the file of the current stop is reported with the path VS Code uses (backslashes, its drive letter case) instead of a forward-slash path that could open the file a second time. Stopping a paused debug session no longer prints a socket error.
