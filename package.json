@@ -318,6 +318,12 @@
         "toggled": "config.gams.run.createGdx"
       },
       {
+        "command": "gams.toggleCreateRf",
+        "title": "Reference File Creation",
+        "category": "GAMS",
+        "toggled": "config.gams.run.createRf"
+      },
+      {
         "command": "gams.toggleProfiling",
         "title": "Profiling",
         "category": "GAMS",
@@ -639,9 +645,14 @@
           "group": "1_with@3"
         },
         {
-          "command": "gams.toggleProfiling",
+          "command": "gams.toggleCreateRf",
           "when": "resourceLangId =~ /^gams(-inc)?$/",
           "group": "1_with@4"
+        },
+        {
+          "command": "gams.toggleProfiling",
+          "when": "resourceLangId =~ /^gams(-inc)?$/",
+          "group": "1_with@5"
         },
         {
           "command": "gams.runNeos",
@@ -1057,6 +1068,11 @@
             "type": "boolean",
             "default": true,
             "markdownDescription": "Add `GDX=default` to **Run with...** and **Compile with...** when no `gdx` parameter is given (GAMS Studio: Create GDX in the run menu). Plain **Run** and **Compile** are not changed."
+          },
+          "gams.run.createRf": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Add `RF=default` (reference file) to **Run with...** and **Compile with...** when no `rf` parameter is given (GAMS Studio: Create RF in the run menu). Plain **Run** and **Compile** are not changed."
           },
           "gams.run.profiling": {
             "type": "boolean",

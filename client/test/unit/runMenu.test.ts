@@ -28,8 +28,8 @@ describe('run menu (Studio menu_GAMs)', () => {
       .map((i) => i.command);
     assert.deepStrictEqual(order, [
       'gams.run', 'gams.compile', 'gams.debug', 'gams.stepDebug',
-      'gams.runWithOptions', 'gams.compileWithOptions', 'gams.toggleCreateGdx', 'gams.toggleProfiling',
-      'gams.runNeos', 'gams.interrupt', 'gams.stop', 'gams.showListing',
+      'gams.runWithOptions', 'gams.compileWithOptions', 'gams.toggleCreateGdx', 'gams.toggleCreateRf',
+      'gams.toggleProfiling', 'gams.runNeos', 'gams.interrupt', 'gams.stop', 'gams.showListing',
     ]);
     for (const k of ['gams.interrupt', 'gams.stop']) {
       assert.ok(items.find((i) => i.command === k)!.when!.includes('gams.running'));
@@ -37,7 +37,7 @@ describe('run menu (Studio menu_GAMs)', () => {
   });
 
   it('toggles are checkable commands backed by settings', () => {
-    for (const [cmd, key] of [['gams.toggleCreateGdx', 'gams.run.createGdx'], ['gams.toggleProfiling', 'gams.run.profiling']]) {
+    for (const [cmd, key] of [['gams.toggleCreateGdx', 'gams.run.createGdx'], ['gams.toggleCreateRf', 'gams.run.createRf'], ['gams.toggleProfiling', 'gams.run.profiling']]) {
       const def = c.commands.find((x: { command: string }) => x.command === cmd);
       assert.strictEqual(def.toggled, `config.${key}`);
       assert.strictEqual(c.configuration.properties?.[key]?.type ?? flat(c.configuration)[key]?.type, 'boolean');

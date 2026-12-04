@@ -61,12 +61,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const r = await promptParameters(context.workspaceState, 'GAMS: Run with parameters', text);
       if (!r) return;
       // Studio on_actionRunWithSelected: profiling (comMode profiler) is only a Run with ... feature
-      if (r.profile) await vscode.commands.executeCommand('gams.profile', r.params);
-      else await runner.run(false, r.params);
+      if (r.profile) await vscode.commands.executeCommand('gams.profile', r.params, { reference: r.reference });
+      else await runner.run(false, r.params, undefined, { reference: r.reference });
     }),
     vscode.commands.registerCommand('gams.compileWithOptions', async (text?: unknown) => {
       const r = await promptParameters(context.workspaceState, 'GAMS: Compile with parameters', text);
-      if (r) await runner.run(true, r.params);
+      if (r) await runner.run(true, r.params, undefined, { reference: r.reference });
     }),
     ...registerRunToggles(),
     vscode.commands.registerCommand('gams.openModelLibrary', () => openModelLibrary()),

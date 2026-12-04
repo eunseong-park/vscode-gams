@@ -195,18 +195,19 @@ export function analyzePaths(args: readonly string[], gmsFile: string, workDir: 
  * (`default` => `<filestem>.ref`, a `.ref` suffix is appended when missing; pexgroupnode.cpp)
  * and the reference viewer (`MainWindow` / reference/referenceviewer.cpp) reads that file.
  * This extension needs the file for the language server, so unless the user set
- * `reference`/`rf` we append `rf="<filestem>.ref"` to every run/compile.
+ * `reference`/`rf` we append `rf="<filestem>.ref"` to every run/compile. `addReference` false (Run with / Compile with
+ * with Reference File Creation off, Studio action2_Create_RF unchecked) leaves the file out, as Studio does.
  * Returns the argument list, the absolute path of the .ref GAMS will write and the run's other paths.
  */
 export function withReference(
-  args: string[], gmsFile: string, workDir: string, configArgs: readonly string[] = [],
+  args: string[], gmsFile: string, workDir: string, configArgs: readonly string[] = [], addReference = true,
 ): { args: string[]; refPath: string; paths: RunPaths } {
   // gamsconfig.yaml parameters are applied by GAMS itself: they are only used to locate output files
   // (Studio 038c3801) and rank below the command line
   const stem = analyzePaths([...configArgs, ...args], gmsFile, workDir).stem;
   args = resolveDefaultFileParams(args, stem);
   const config = resolveDefaultFileParams([...configArgs], stem);
-  if (paramValue([...config, ...args], 'rf', 'reference') === undefined) args = [...args, `rf="${stem}.ref"`];
+  if (addReference && paramValue([...config, ...args], 'rf', 'reference') === undefined) args = [...args, `rf="${stem}.ref"`];
   const paths = analyzePaths([...config, ...args], gmsFile, workDir);
   let refPath = paths.ref ?? cleanPath(paths.dir, stem + '.ref', workDir);
   if (path.extname(refPath) === '') refPath += '.ref';

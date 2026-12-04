@@ -17,9 +17,9 @@ Press `F10` (run) or `Shift+F10` (compile). A box opens.
 
 - Type parameters such as `lo=3 reslim=60 --myflag=1`. Suggestions and checks come from the GAMS option list.
 - Press Enter to start.
-- Select a toggle to switch it: **Create GDX**, **Create reference file**, **Profiling** (not for compile). **Create GDX** and **Profiling** are the settings `gams.run.createGdx` and `gams.run.profiling`.
+- Select a toggle to switch it: **Create GDX**, **Create reference file**, **Profiling** (not for compile). They are the settings `gams.run.createGdx`, `gams.run.createRf` and `gams.run.profiling`, the same as the check marks in the run menu.
 - The box starts with your last entry. Clear it to see your last 20 entries, and pick one to reuse it.
-- To run with fixed parameters from a key, give them as `args` in `keybindings.json`. The box is then skipped, and the **GDX Creation** and **Profiling** settings still apply:
+- To run with fixed parameters from a key, give them as `args` in `keybindings.json`. The box is then skipped, and the **GDX Creation**, **Reference File Creation** and **Profiling** settings still apply:
 
 ```json
 { "key": "ctrl+alt+f10", "command": "gams.runWithOptions", "args": "lo=3 reslim=60", "when": "editorLangId == gams" }
@@ -27,10 +27,11 @@ Press `F10` (run) or `Shift+F10` (compile). A box opens.
 
 ## What is in the run menu?
 
-The arrow next to the play button lists, like GAMS Studio: Run, Compile, Run with Debugger, Step Start with Debugger; Run with..., Compile with..., **GDX Creation**, **Profiling**; Run on NEOS; Interrupt and Stop (only while GAMS runs); Show Listing File.
+The arrow next to the play button lists, like GAMS Studio: Run, Compile, Run with Debugger, Step Start with Debugger; Run with..., Compile with..., **GDX Creation**, **Reference File Creation**, **Profiling**; Run on NEOS; Interrupt and Stop (only while GAMS runs); Show Listing File.
 
-- **GDX Creation** and **Profiling** show a check mark when on. They change only **Run with...** and **Compile with...**: `GDX=default` is added when you give no `gdx` parameter, and with Profiling on, **Run with...** runs with the profiler. Plain **Run** and **Compile** are not changed.
-- GAMS Studio also has "Create RF". Every run here already writes a reference file, so there is no such toggle in the menu.
+- **GDX Creation**, **Reference File Creation** and **Profiling** show a check mark when on. GDX and reference file creation are on at first, as in GAMS Studio. They change only **Run with...** and **Compile with...**: `GDX=default` is added when you give no `gdx` parameter, `RF=default` when you give no `rf` parameter, and with Profiling on, **Run with...** runs with the profiler.
+- With **Reference File Creation** off, **Run with...** and **Compile with...** write no reference file, as in GAMS Studio. Go to definition, references and the symbols view then keep the data of the previous run.
+- Plain **Run** and **Compile** always write the reference file, because the editor features need it.
 - `F11` runs with the debugger and `Shift+F11` steps (on macOS `Ctrl+F11` and `Shift+F11`). They work in GAMS files while you are not debugging and replace full screen (`F11`) there. `F12` and `Shift+F12` stay Go to Definition and Go to References, so Interrupt and Stop have no key.
 
 For parameters on every run, use the setting `gams.defaultParameters`. Example: `["lo=3", "--scenario=base"]`.

@@ -18,7 +18,7 @@ Model m / all /;
 Solve m using lp minimizing z;
 Display x.l;
 `;
-const NAMES = ['itrw_gdx', 'itrw_own', 'itrw_nogdx', 'itrw_plain', 'itrw_prof', 'itrw_dbg', 'itrw_step'];
+const NAMES = ['itrw_gdx', 'itrw_own', 'itrw_nogdx', 'itrw_plain', 'itrw_rf', 'itrw_norf', 'itrw_prof', 'itrw_dbg', 'itrw_step'];
 const OUTPUTS = ['.gms', '.gdx', '.lst', '.lxi', '.log', '.ref'];
 
 interface ListingState { active: boolean; state?: string; listing?: string; sections: unknown[] }
@@ -39,6 +39,7 @@ interface ListingState { active: boolean; state?: string; listing?: string; sect
 
   suiteTeardown(async () => {
     await run().update('createGdx', undefined, ws);
+    await run().update('createRf', undefined, ws);
     await run().update('profiling', undefined, ws);
     await exec('gams.profile.clear');
     await exec('workbench.action.closeAllEditors');
@@ -91,6 +92,26 @@ interface ListingState { active: boolean; state?: string; listing?: string; sect
     assert.match(log, /Normal completion/);
     assert.doesNotMatch(log, /GDX=/i);
     assert.ok(!fs.existsSync(out('itrw_plain', '.gdx')));
+  });
+
+  test('Run with... (Reference File Creation on): RF=default is added and <stem>.ref is written', async () => {
+    await run().update('createRf', true, ws);
+    const log = await runAndWait('itrw_rf', 'gams.runWithOptions', '');
+    assert.match(log, /Normal completion/);
+    assert.match(log, /RF="?[^\s"]*itrw_rf\.ref/i, 'RF=default resolved to the file stem');
+    assert.ok(fs.existsSync(out('itrw_rf', '.ref')), 'itrw_rf.ref written');
+  });
+
+  test('Run with... (Reference File Creation off): no reference file, plain Run still writes one', async () => {
+    await run().update('createRf', false, ws);
+    const log = await runAndWait('itrw_norf', 'gams.runWithOptions', '');
+    assert.match(log, /Normal completion/);
+    assert.doesNotMatch(log, /\bRF=/i);
+    assert.ok(!fs.existsSync(out('itrw_norf', '.ref')), 'no itrw_norf.ref');
+    const plain = await runAndWait('itrw_norf', 'gams.run');
+    assert.match(plain, /Normal completion/);
+    assert.ok(fs.existsSync(out('itrw_norf', '.ref')), 'plain Run writes the reference file for the language server');
+    await run().update('createRf', undefined, ws);
   });
 
   test('GAMS Listing view: the opened listing is active and shows its .lxi sections', async () => {

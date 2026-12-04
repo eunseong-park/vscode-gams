@@ -2,14 +2,14 @@
 import * as vscode from 'vscode';
 
 /**
- * Studio's checkable run actions action1_Create_GDX / action3_Profiling (mainwindow.ui, MainWindow::initToolBar)
- * as the settings gams.run.createGdx and gams.run.profiling; the run menu shows them with `toggled`.
+ * Studio's checkable run actions action1_Create_GDX / action2_Create_RF / action3_Profiling (mainwindow.ui, MainWindow::initToolBar)
+ * as the settings gams.run.createGdx, gams.run.createRf and gams.run.profiling (Studio default runOptions 3: GDX and RF on); the run menu shows them with `toggled`.
  */
-export type RunToggle = 'createGdx' | 'profiling';
+export type RunToggle = 'createGdx' | 'createRf' | 'profiling';
 
 export function readRunToggles(): Record<RunToggle, boolean> {
   const c = vscode.workspace.getConfiguration('gams.run');
-  return { createGdx: c.get<boolean>('createGdx', true), profiling: c.get<boolean>('profiling', false) };
+  return { createGdx: c.get<boolean>('createGdx', true), createRf: c.get<boolean>('createRf', true), profiling: c.get<boolean>('profiling', false) };
 }
 
 export async function writeRunToggle(key: RunToggle, value: boolean): Promise<void> {
@@ -26,6 +26,7 @@ export async function writeRunToggle(key: RunToggle, value: boolean): Promise<vo
 export function registerRunToggles(): vscode.Disposable[] {
   return [
     vscode.commands.registerCommand('gams.toggleCreateGdx', () => writeRunToggle('createGdx', !readRunToggles().createGdx)),
+    vscode.commands.registerCommand('gams.toggleCreateRf', () => writeRunToggle('createRf', !readRunToggles().createRf)),
     vscode.commands.registerCommand('gams.toggleProfiling', () => writeRunToggle('profiling', !readRunToggles().profiling)),
   ];
 }

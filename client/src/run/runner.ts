@@ -286,7 +286,8 @@ export class Runner implements vscode.Disposable {
     void vscode.commands.executeCommand('setContext', 'gams.running', true);
   }
 
-  async run(compile: boolean, extraParams: string[] = [], task?: TaskRun): Promise<void> {
+  /** `opts.reference` false: no reference file unless the parameters ask for one (Run with, RF Creation off). */
+  async run(compile: boolean, extraParams: string[] = [], task?: TaskRun, opts: { reference?: boolean } = {}): Promise<void> {
     if (this.proc?.running || this.endBusy) {
       void vscode.window.showWarningMessage('GAMS is already running. Stop it first.');
       task?.onLine('GAMS is already running. Stop it first.');
@@ -298,7 +299,7 @@ export class Runner implements vscode.Disposable {
     this.endBusy = () => { end(); this.endBusy = undefined; };
     const started = { value: false };
     try {
-      await this.runInner(compile, extraParams, task, started);
+      await this.runInner(compile, extraParams, task, started, opts.reference ?? true);
     } catch (e) {
       task?.onLine(`*** ${(e as Error).message}`);
     } finally {
@@ -307,7 +308,7 @@ export class Runner implements vscode.Disposable {
     }
   }
 
-  private async runInner(compile: boolean, extraParams: string[], task?: TaskRun, started?: { value: boolean }): Promise<void> {
+  private async runInner(compile: boolean, extraParams: string[], task?: TaskRun, started?: { value: boolean }, reference = true): Promise<void> {
     let active = task?.file;
     if (!active) {
       const editor = vscode.window.activeTextEditor;
@@ -321,7 +322,7 @@ export class Runner implements vscode.Disposable {
     if (!prep) return;
     const { sysdir, main: gmsFile, workDir } = prep;
     // order: Studio defaults, user/project/main-file options, run-with options
-    const { args, refPath, paths } = withReference(buildGamsArgs(gmsFile, [...prep.params, ...extraParams], compile), gmsFile, workDir, readConfigParameters(gamsConfigDirs(sysdir), readGamsVersion(sysdir)));
+    const { args, refPath, paths } = withReference(buildGamsArgs(gmsFile, [...prep.params, ...extraParams], compile), gmsFile, workDir, readConfigParameters(gamsConfigDirs(sysdir), readGamsVersion(sysdir)), reference);
     const startedAt = Date.now();
     const refBefore = fileStamp(refPath);
 

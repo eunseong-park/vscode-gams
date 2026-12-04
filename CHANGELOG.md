@@ -4,7 +4,7 @@
 
 ### Added
 - The run button above GAMS files has GAMS Studio's run menu: Run, Compile, Run with Debugger, Step Start with Debugger, Run with..., Compile with..., Run on NEOS, Interrupt and Stop (while a run is active), and Show Listing File. `F11` starts the debugger and `Shift+F11` starts it in step mode, as in Studio (`Ctrl+F11` on macOS).
-- **GDX Creation** and **Profiling** in the run menu, with a check mark, as in GAMS Studio: GDX Creation applies to Run with... and Compile with..., Profiling to Run with... (settings `gams.run.createGdx`, `gams.run.profiling`).
+- **GDX Creation**, **Reference File Creation** and **Profiling** in the run menu, with a check mark, as in GAMS Studio: GDX and reference file creation apply to Run with... and Compile with... and are on at first, Profiling applies to Run with... (settings `gams.run.createGdx`, `gams.run.createRf`, `gams.run.profiling`).
 - **Run with...** and **Compile with...** take their parameters from a keybinding's `args` (a string), without the parameter box.
 - **GAMS Listing** view in the Explorer while a listing is open: the sections of the listing as in GAMS Studio's listing tree. A click jumps to the section, moving the cursor selects the matching section, and the start line of the current section is marked. It opens by itself the first time a listing has sections (`gams.listing.showSectionsOnOpen`).
 - A `files.associations` entry that sends a GAMS file type to another GAMS language, such as `"*.lst": "gams"`, is reported once with an offer to remove it. Such an entry made listings open as GAMS models, without the listing view, sections and links.
@@ -21,7 +21,7 @@
 - GDX viewer: column widths fit their contents by default, per symbol for the list and the table view, as in GAMS Studio. Resizing a column by hand turns this off for that view; Auto Resize Columns (`Ctrl+R`) turns it on again, and the toolbar button shows the state.
 - GDX viewer: the panel orientation button sits next to the symbol table button and no longer moves into the overflow menu.
 - In GAMS files `F11` starts the debugger instead of toggling full screen (outside debug sessions). The debugger commands are named as in GAMS Studio: **Run with Debugger** and **Step Start with Debugger**.
-- Run with... adds `GDX=default` unless a `gdx` parameter is given, as GAMS Studio does with its default GDX Creation setting. Turn off **GDX Creation** in the run menu to run without it.
+- Run with... adds `GDX=default` unless a `gdx` parameter is given, as GAMS Studio does with its default GDX Creation setting. Turn off **GDX Creation** in the run menu to run without it. Likewise `RF=default` unless an `rf` parameter is given; with **Reference File Creation** off, Run with... and Compile with... write no reference file (before, the Create reference file switch of the Run with... box had no effect). Plain Run and Compile always write it.
 - File icons are drawn at the size of VS Code's own file icons and centered under them.
 - The GAMS log jumps to its end when a run starts and follows the output while the view is at the end, as in GAMS Studio; a log scrolled up stays where it is.
 - GDX viewer search highlights matches only once a search starts (Enter/F3); Esc removes the highlight and keeps the term. Label columns without a matching label are skipped.

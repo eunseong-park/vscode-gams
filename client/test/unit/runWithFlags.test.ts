@@ -19,11 +19,11 @@ describe('run flags', () => {
   });
   it('Run with from a parameter text (prompt or command argument)', () => {
     const f = { gdx: true, ref: false, profile: false };
-    assert.deepStrictEqual(runWithFromText('  lo=3  --x=1 ', f, false), { params: ['GDX=default', 'lo=3', '--x=1'], profile: false });
-    assert.deepStrictEqual(runWithFromText('gdx=out.gdx', f, false), { params: ['gdx=out.gdx'], profile: false });
-    assert.deepStrictEqual(runWithFromText('', { ...f, gdx: false }, false), { params: [], profile: false });
+    assert.deepStrictEqual(runWithFromText('  lo=3  --x=1 ', f, false), { params: ['GDX=default', 'lo=3', '--x=1'], profile: false, reference: false });
+    assert.deepStrictEqual(runWithFromText('gdx=out.gdx', f, false), { params: ['gdx=out.gdx'], profile: false, reference: false });
+    assert.deepStrictEqual(runWithFromText('', { ...f, gdx: false }, false), { params: [], profile: false, reference: false });
     // profiling runs the profiler (which adds Profile=300 itself), not a parameter of a normal run
-    assert.deepStrictEqual(runWithFromText('lo=3', { ...f, profile: true }, false), { params: ['GDX=default', 'lo=3'], profile: true });
-    assert.deepStrictEqual(runWithFromText('lo=3', { gdx: false, ref: true, profile: true }, true), { params: ['RF=default', 'lo=3'], profile: false });
+    assert.deepStrictEqual(runWithFromText('lo=3', { ...f, profile: true }, false), { params: ['GDX=default', 'lo=3'], profile: true, reference: false });
+    assert.deepStrictEqual(runWithFromText('lo=3', { gdx: false, ref: true, profile: true }, true), { params: ['RF=default', 'lo=3'], profile: false, reference: true });
   });
 });

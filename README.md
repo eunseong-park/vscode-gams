@@ -62,7 +62,7 @@ Open the Extensions view (`Ctrl+Shift+X`), search for "GAMS" and click **Install
 | `Ctrl+B` | Jump to the matching bracket |
 | `Ctrl+Shift+R` | Insert a new section header |
 
-On macOS use `Cmd` for `Ctrl`. `F9` to `F11` and `Shift+F9` to `Shift+F11` work in GAMS files and are off while you debug. The run menu (arrow next to the play button) follows GAMS Studio, with **GDX Creation** and **Profiling** toggles for Run with / Compile with.
+On macOS use `Cmd` for `Ctrl`. `F9` to `F11` and `Shift+F9` to `Shift+F11` work in GAMS files and are off while you debug. The run menu (arrow next to the play button) follows GAMS Studio, with **GDX Creation**, **Reference File Creation** and **Profiling** toggles for Run with / Compile with.
 
 Some of these keys replace VS Code keys in GAMS files (`F9`, `F10`, `F11`, `F1`, `Ctrl+/`, `Ctrl+B`, `Ctrl+Shift+R` and others). To get one back: set `gams.help.f1` to false for `F1`, set `gams.editor.studioParentheses` to false for `Ctrl+B`, or remove any key in Keyboard Shortcuts (`Ctrl+K Ctrl+S`). See [Settings and keys](docs/guide/08-settings-and-keys.md).
 

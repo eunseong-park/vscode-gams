@@ -86,7 +86,7 @@ Version 0.2.0 is a rebuild from scratch (same extension id, so VS Code updates i
   - `GAMS.idePath` / `GAMS.ideArguments` -> `gams.studio.path` / `gams.studio.arguments`
   - `GAMS.runProject`, `GAMS.runBatchPath`, `GAMS.projectLst`, `GAMS.projectGDX`, `GAMS.terminalCwd`, `GAMS.preserveFocus`, `GAMS.listingFileLocation`: not migrated, still supported (deprecated), see [Legacy 0.1.x settings](#legacy-01x-settings-and-gams-tasks).
 
-Commands (category "GAMS"): Run, Compile, Run/Compile with Parameters..., Interrupt, Stop, Show Log, Refresh/Filter/Clear Filter Symbols, GDX Diff..., Open Model Library, Run with Debugger, Step Start with Debugger, GDX Creation / Profiling toggles, Open Snapshot in GDX Viewer, Run with Profiler, Show/Clear Profile.
+Commands (category "GAMS"): Run, Compile, Run/Compile with Parameters..., Interrupt, Stop, Show Log, Refresh/Filter/Clear Filter Symbols, GDX Diff..., Open Model Library, Run with Debugger, Step Start with Debugger, GDX Creation / Reference File Creation / Profiling toggles, Open Snapshot in GDX Viewer, Run with Profiler, Show/Clear Profile.
 
 Settings: `gams.sysdir`, `gams.defaultParameters`, `gams.serverPath`, `gams.showLogOnRun`, `gams.openListingAfterRun`, `gams.editor.openLocation`, `gams.editor.preserveFocus`, `gams.studioColors`, `gams.updateReferencesOnSave` (each save starts a compile that uses a license session; off by default), `gams.userModelLibraryDir`, `gams.modelLibraryTargetDir`, `gams.stopGracePeriod` (Stop sends the GAMS interrupt first and kills only after this many seconds, default 10, so network-license sessions close cleanly; Stop twice kills at once; 0 = immediate kill like Studio).
 

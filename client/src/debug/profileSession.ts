@@ -60,6 +60,7 @@ export class ProfileRun {
     readonly userParams: string[],
     private readonly ev: ProfileRunEvents,
     readonly workDir = path.dirname(program),
+    readonly reference = true,
   ) {
     this.profiler.setContinuousLineData(this.cld);
     this.profiler.setMainFile(program);
@@ -105,7 +106,7 @@ export class ProfileRun {
     }
     const hasProfile = paramValue(this.userParams, 'profile') !== undefined;
     const params = [`ComPort=${this.server.port}`, ...(hasProfile ? [] : ['Profile=300']), ...this.userParams];
-    const { args, refPath, paths } = withReference(buildGamsArgs(this.program, params, false), this.program, this.workDir, readConfigParameters(gamsConfigDirs(this.sysdir), readGamsVersion(this.sysdir)));
+    const { args, refPath, paths } = withReference(buildGamsArgs(this.program, params, false), this.program, this.workDir, readConfigParameters(gamsConfigDirs(this.sysdir), readGamsVersion(this.sysdir)), this.reference);
     const ctx: HRefContext = {
       workDir: this.workDir,
       lst: paths.lst ?? '',

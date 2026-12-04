@@ -34,7 +34,9 @@ export class ProfileController implements vscode.Disposable {
     this.disposables.push(
       this.out,
       this.deco,
-      vscode.commands.registerCommand('gams.profile', (params?: string[]) => this.profile(Array.isArray(params) ? params : [])),
+      // optional arguments from Run with...: the parameters and { reference: false } (Reference File Creation off)
+      vscode.commands.registerCommand('gams.profile', (params?: string[], opts?: { reference?: boolean }) =>
+        this.profile(Array.isArray(params) ? params : [], opts?.reference !== false)),
       vscode.commands.registerCommand('gams.profile.summary', () => this.showSummary()),
       vscode.commands.registerCommand('gams.profile.clear', () => this.clear()),
       vscode.window.onDidChangeVisibleTextEditors(() => this.decorateAll()),
@@ -48,7 +50,7 @@ export class ProfileController implements vscode.Disposable {
     this.disposables.forEach((d) => d.dispose());
   }
 
-  private async profile(extra: string[] = []): Promise<void> {
+  private async profile(extra: string[] = [], reference = true): Promise<void> {
     if (this.run?.running || this.profiling) {
       void vscode.window.showWarningMessage('A GAMS profiling run is already active.');
       return;
@@ -57,14 +59,14 @@ export class ProfileController implements vscode.Disposable {
     this.profiling = true;
     const endBusy = beginBusy();
     try {
-      await this.profileInner(extra);
+      await this.profileInner(extra, reference);
     } finally {
       this.profiling = false;
       endBusy();
     }
   }
 
-  private async profileInner(extra: string[]): Promise<void> {
+  private async profileInner(extra: string[], reference: boolean): Promise<void> {
     const ed = vscode.window.activeTextEditor;
     if (!ed || !isGamsFile(ed.document)) {
       void vscode.window.showErrorMessage('Open a saved GAMS file (.gms) to profile.');
@@ -90,7 +92,7 @@ export class ProfileController implements vscode.Disposable {
           .showInformationMessage(`GAMS profiling finished${code !== undefined ? ` (exit code ${code})` : ''}.`, 'Show Summary', 'Clear')
           .then((c) => (c === 'Show Summary' ? this.showSummary() : c === 'Clear' ? this.clear() : undefined));
       },
-    }, prep.workDir);
+    }, prep.workDir, reference);
     this.run = run;
     await vscode.window.withProgress(
       { location: vscode.ProgressLocation.Window, title: `GAMS profiling ${path.basename(run.program)}` },

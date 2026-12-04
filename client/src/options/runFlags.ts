@@ -25,7 +25,12 @@ export function withRunFlags(params: string[], flags: RunFlags, compile: boolean
 }
 
 /** What "Run with ..." / "Compile with ..." runs: the parameters, and whether the profiler runs them. */
-export interface RunWithResult { params: string[]; profile: boolean }
+export interface RunWithResult {
+  params: string[];
+  profile: boolean;
+  /** false: the run writes no reference file (RF flag off; with it on, RF=default is among the params) */
+  reference: boolean;
+}
 
 /**
  * The parameters of a Run with / Compile with from the typed text and the flags: GDX / RF flags become
@@ -33,5 +38,5 @@ export interface RunWithResult { params: string[]; profile: boolean }
  */
 export function runWithFromText(text: string, flags: RunFlags, compile: boolean): RunWithResult {
   const params = normalize(tokenize(text.trim()));
-  return { params: withRunFlags(params, { ...flags, profile: false }, compile), profile: !compile && flags.profile };
+  return { params: withRunFlags(params, { ...flags, profile: false }, compile), profile: !compile && flags.profile, reference: flags.ref };
 }

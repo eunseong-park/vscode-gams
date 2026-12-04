@@ -2,10 +2,8 @@
 import * as vscode from 'vscode';
 import { complete, OptionIndex, tokenize, validate } from './commandLine';
 import { getOptionIndex } from './optionDefs';
-import { flagsFromBits, flagsToBits, runWithFromText, RunWithResult } from './runFlags';
+import { RunFlags, runWithFromText, RunWithResult } from './runFlags';
 import { readRunToggles, writeRunToggle } from './runToggles';
-
-const FLAGS_KEY = 'gams.runFlags';
 
 const HISTORY_KEY = 'gams.parameterHistory';
 const MAX_HISTORY = 20;
@@ -29,13 +27,11 @@ export type PromptResult = RunWithResult;
 export async function promptParameters(state: vscode.Memento, title: string, text?: unknown): Promise<PromptResult | undefined> {
   const compile = /compile/i.test(title);
   if (typeof text === 'string') {
-    const tg = readRunToggles();
-    return runWithFromText(text, { gdx: tg.createGdx, ref: flagsFromBits(state.get<number>(FLAGS_KEY, 0)).ref, profile: tg.profiling }, compile);
+    return runWithFromText(text, currentFlags(), compile);
   }
-  // GDX / profiling flags are the settings gams.run.createGdx / gams.run.profiling (also toggled in the run menu),
-  // the reference file flag is remembered here. All are toggle entries of the same QuickPick; Enter runs at once.
-  const tg = readRunToggles();
-  const flags = { gdx: tg.createGdx, ref: flagsFromBits(state.get<number>(FLAGS_KEY, 0)).ref, profile: tg.profiling };
+  // The flags are the settings gams.run.createGdx / createRf / profiling (also toggled in the run menu),
+  // shown as toggle entries of the same QuickPick; Enter runs at once.
+  const flags = currentFlags();
   const runSel = { gdx: flags.gdx, ref: flags.ref, profile: compile ? false : flags.profile };
   const index: OptionIndex | undefined = await getOptionIndex('optgams.def');
   const history = state.get<string[]>(HISTORY_KEY, []);
@@ -118,8 +114,8 @@ export async function promptParameters(state: vscode.Memento, title: string, tex
       if (text) {
         void state.update(HISTORY_KEY, [text, ...history.filter((h) => h !== text)].slice(0, MAX_HISTORY));
       }
-      void state.update(FLAGS_KEY, flagsToBits({ gdx: false, ref: runSel.ref, profile: false }));
       void writeRunToggle('createGdx', runSel.gdx);
+      void writeRunToggle('createRf', runSel.ref);
       if (!compile) void writeRunToggle('profiling', runSel.profile);
       resolve(runWithFromText(text, runSel, compile));
       qp.dispose();
@@ -127,4 +123,9 @@ export async function promptParameters(state: vscode.Memento, title: string, tex
     qp.onDidHide(() => resolve(undefined));
     qp.show();
   });
+}
+
+function currentFlags(): RunFlags {
+  const tg = readRunToggles();
+  return { gdx: tg.createGdx, ref: tg.createRf, profile: tg.profiling };
 }

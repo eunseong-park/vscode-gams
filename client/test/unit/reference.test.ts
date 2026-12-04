@@ -19,6 +19,13 @@ describe('withReference', () => {
       assert.strictEqual(r.refPath, path.resolve('/w', path.extname(p) ? 'my.ref' : 'my.ref'));
     }
   });
+  it('adds no reference file when told not to (Run with, Reference File Creation off)', () => {
+    const base = buildGamsArgs(gms, [], false);
+    const r = withReference(base, gms, '/w', [], false);
+    assert.deepStrictEqual(r.args, base);
+    const own = withReference(buildGamsArgs(gms, ['rf=my.ref'], false), gms, '/w', [], false);
+    assert.ok(own.args.includes('rf=my.ref'), 'a given rf parameter is kept');
+  });
   it('treats default as <stem>.ref', () => {
     const r = withReference(buildGamsArgs(gms, ['rf=default'], false), gms, '/w');
     assert.strictEqual(r.refPath, path.resolve('/w', 'mini.ref'));
