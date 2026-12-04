@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.0] - 2026-12-04
 
 ### Added
 - The run button above GAMS files has GAMS Studio's run menu: Run, Compile, Run with Debugger, Step Start with Debugger, Run with..., Compile with..., Run on NEOS, Interrupt and Stop (while a run is active), and Show Listing File. `F11` starts the debugger and `Shift+F11` starts it in step mode, as in Studio (`Ctrl+F11` on macOS).
