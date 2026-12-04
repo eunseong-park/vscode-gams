@@ -49,6 +49,7 @@ export class Toolbar {
     const sep = (): void => { this.tb.add({ el: el('span', 'vsep'), label: '', run: () => undefined, decoration: true }); };
 
     btn('panel', 'panel', 'Show / hide the symbol table', () => a.togglePanel(), { pinned: true });
+    btn('orient', 'orientH', 'Toggle side-by-side / stacked panels', () => a.toggleOrientation(), { label: 'Toggle panel orientation', pinned: true });
     btn('back', 'back', 'Back to the previous symbol (Alt+Left)', () => a.back(), { label: 'Back' });
     btn('forward', 'forward', 'Forward to the next symbol (Alt+Right)', () => a.forward(), { label: 'Forward' });
     sep();
@@ -66,7 +67,6 @@ export class Toolbar {
     btn('excel', 'export', 'Export symbols to an Excel file and a GAMS Connect file...', () => a.exportExcel(), { label: 'Export to Excel...' }, 'Excel');
     btn('copy', 'copy', 'Copy the selection (Ctrl+C comma-separated, Ctrl+Shift+C tab-separated)', (anchor) => this.openCopy(anchor), { label: 'Copy…' });
     btn('fit', 'fit', 'Auto Resize Columns (Ctrl+R)', () => a.autoResize(), { label: 'Auto Resize Columns' });
-    btn('orient', 'orientH', 'Toggle side-by-side / stacked panels', () => a.toggleOrientation(), { label: 'Toggle panel orientation' });
   }
 
   private btn(id: string): HTMLElement {
